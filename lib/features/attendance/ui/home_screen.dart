@@ -1,9 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/app_theme.dart';
+import '../../../core/app_time.dart';
 import '../../../core/state/providers.dart';
 import '../../../core/widgets/app_feedback.dart';
 import '../../../core/widgets/brand.dart';
@@ -85,7 +85,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   const Icon(Icons.today, size: 15, color: AppTheme.teal),
                   const SizedBox(width: 6),
                   Text(
-                    DateFormat('EEEE, d MMMM').format(ref.watch(todayProvider)),
+                    AppTime.longDate(ref.watch(todayProvider)),
                     style: const TextStyle(
                       color: AppTheme.tealDark,
                       fontSize: 12.5,
@@ -142,9 +142,7 @@ class _DayStats extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final time = DateFormat('h:mm a');
-
-    String stamp(DateTime? at) => at == null ? '—' : time.format(at.toLocal());
+    String stamp(DateTime? at) => at == null ? '—' : AppTime.clock(at);
 
     return Row(
       children: [

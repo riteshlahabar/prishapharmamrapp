@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/app_theme.dart';
+import '../../../core/state/providers.dart';
 import '../../../core/widgets/app_feedback.dart';
 import '../../../core/widgets/brand.dart';
 import '../domain/person.dart';
@@ -14,6 +15,11 @@ import '../state/persons_controller.dart';
 /// point — the two apps share a client, and each sees it from its own side.
 /// The scope is the server's (`?mine=1`), so there is nothing to filter here
 /// but the search box.
+///
+/// Every row carries the two things a rep does with a client between visits:
+/// correct what is on file, and go there. Both are on the row rather than
+/// behind a detail screen, because there is no `GET /persons/{id}` to build
+/// one from — the row the list already has is everything either action needs.
 class MyClientsScreen extends ConsumerWidget {
   const MyClientsScreen({super.key});
 
@@ -27,7 +33,10 @@ class MyClientsScreen extends ConsumerWidget {
         title: 'My clients',
         subtitle: 'Doctors, hospitals and stores assigned to you',
       ),
+      // Tagged because every shell branch stays mounted in one indexed stack,
+      // so two default-tagged FABs are duplicate heroes in the same route.
       floatingActionButton: FloatingActionButton.extended(
+        heroTag: 'add-client-fab',
         onPressed: () => context.push('/clients/new'),
         icon: const Icon(Icons.person_add_alt),
         label: const Text('Add client'),
@@ -143,7 +152,7 @@ class _SearchBarState extends State<_SearchBar> {
   }
 }
 
-class _ClientTile extends StatelessWidget {
+class _ClientTile extends ConsumerWidget {
   const _ClientTile({required this.client});
 
   final Person client;
@@ -162,8 +171,26 @@ class _ClientTile extends StatelessWidget {
     _ => Icons.person_outline,
   };
 
+  /// Hands the address to the phone's map app.
+  ///
+  /// Nothing is drawn here: the map, the route and the turn-by-turn are the
+  /// map app's job, and the rep ends up in the one they already use. A
+  /// device with nothing able to open it says so rather than swallowing the
+  /// tap (see MapLauncher).
+  Future<void> _openMap(BuildContext context, WidgetRef ref) async {
+    final opened = await ref.read(mapLauncherProvider).openPlace(client.mapQuery);
+
+    if (!opened && context.mounted) {
+      showNotice(
+        context,
+        'Nothing on this phone can open a map.',
+        isError: true,
+      );
+    }
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -196,26 +223,103 @@ class _ClientTile extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 10),
-            // A Wrap, not a Row: a mobile number beside a telecaller's name
-            // and a region overflows a narrow handset.
-            Wrap(
-              spacing: 12,
-              runSpacing: 4,
+            // The facts take the width they need and the two actions sit
+            // beside them, so a card is no taller for having buttons on it.
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                if ((client.mobile ?? '').isNotEmpty)
-                  _Fact(icon: Icons.phone_outlined, text: client.mobile!),
-                if ((client.regionName ?? '').isNotEmpty)
-                  _Fact(icon: Icons.map_outlined, text: client.regionName!),
-                // The other side of the client: who to talk to about it.
-                if ((client.telecallerName ?? '').isNotEmpty)
-                  _Fact(
-                    icon: Icons.headset_mic_outlined,
-                    text: client.telecallerName!,
+                Expanded(
+                  // A Wrap, not a Row: a mobile number beside a telecaller's
+                  // name and a region overflows a narrow handset.
+                  child: Wrap(
+                    spacing: 12,
+                    runSpacing: 4,
+                    children: [
+                      if ((client.mobile ?? '').isNotEmpty)
+                        _Fact(icon: Icons.phone_outlined, text: client.mobile!),
+                      if ((client.regionName ?? '').isNotEmpty)
+                        _Fact(
+                          icon: Icons.map_outlined,
+                          text: client.regionName!,
+                        ),
+                      // The other side of the client: who to talk to about it.
+                      if ((client.telecallerName ?? '').isNotEmpty)
+                        _Fact(
+                          icon: Icons.headset_mic_outlined,
+                          text: client.telecallerName!,
+                        ),
+                    ],
                   ),
+                ),
+                _TileAction(
+                  icon: Icons.edit_outlined,
+                  tooltip: 'Edit client',
+                  colour: _hue,
+                  // The row travels as `extra`, the way a visit does: it came
+                  // down with the list and there is no endpoint to refetch
+                  // one client from.
+                  onPressed: () => context.push(
+                    '/clients/${client.id}/edit',
+                    extra: client,
+                  ),
+                ),
+                _TileAction(
+                  icon: Icons.pin_drop_outlined,
+                  // Disabled rather than hidden when there is no address, so
+                  // every card has its buttons in the same place — and the
+                  // tooltip says what is missing.
+                  tooltip: client.hasPlace
+                      ? 'Open address in maps'
+                      : 'No address on this client yet',
+                  colour: _hue,
+                  onPressed: client.hasPlace
+                      ? () => _openMap(context, ref)
+                      : null,
+                ),
               ],
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// One of the two buttons on a client card.
+///
+/// Tinted to the card's own hue, so the actions read as part of the row
+/// rather than as chrome dropped on top of it, and sized down from the
+/// Material default: two of these plus the facts have to fit a narrow
+/// handset without a second line.
+class _TileAction extends StatelessWidget {
+  const _TileAction({
+    required this.icon,
+    required this.tooltip,
+    required this.colour,
+    required this.onPressed,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final Color colour;
+
+  /// Null leaves the button in place but dead — see the map button with no
+  /// address to open.
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      icon: Icon(icon, size: 20),
+      tooltip: tooltip,
+      onPressed: onPressed,
+      visualDensity: VisualDensity.compact,
+      padding: const EdgeInsets.all(6),
+      constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+      style: IconButton.styleFrom(
+        foregroundColor: colour,
+        backgroundColor: colour.withValues(alpha: 0.10),
+        disabledForegroundColor: AppTheme.textSecondary.withValues(alpha: 0.5),
       ),
     );
   }

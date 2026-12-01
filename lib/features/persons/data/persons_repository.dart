@@ -45,8 +45,8 @@ class PersonsRepository {
     return Paginated.from(envelope, Person.fromJson);
   }
 
-  /// Adds a client. This rep becomes its MR and the chosen telecaller its
-  /// telecaller.
+  /// Adds a client. This rep becomes its MR; the telecaller is optional and
+  /// left unassigned when none is picked, for an admin to fill in later.
   ///
   /// `assigned_mr_id` is never sent — the server takes it from the token, the
   /// same rule as `mr_id` on a visit — and neither is the region, which the
@@ -56,7 +56,7 @@ class PersonsRepository {
     required String name,
     required String type,
     required String mobile,
-    required int telecallerId,
+    int? telecallerId,
     String? email,
     String? city,
     String? address,
@@ -68,7 +68,9 @@ class PersonsRepository {
         'name': name.trim(),
         'type': type,
         'mobile': mobile.trim(),
-        'assigned_telecaller_id': telecallerId,
+        // Dropped from the body rather than sent as null when nobody is
+        // picked: the field is optional, and leaving it out says so plainest.
+        'assigned_telecaller_id': ?telecallerId,
         if ((email ?? '').trim().isNotEmpty) 'email': email!.trim(),
         if ((city ?? '').trim().isNotEmpty) 'city': city!.trim(),
         if ((address ?? '').trim().isNotEmpty) 'address': address!.trim(),
@@ -79,6 +81,56 @@ class PersonsRepository {
 
     return Person.fromJson(envelope.dataMap);
   }
+
+  /// Edits a client this rep is the MR of.
+  ///
+  /// A PATCH, and deliberately a full one: the edit form opens on the client
+  /// and saves every field it showed, so "cleared the email" and "did not
+  /// touch the email" are both sent — as null and as the old value. An
+  /// optional field that is empty goes as null rather than being dropped,
+  /// which is how the server is told to clear the column; the add call does
+  /// the opposite, because there is nothing there to clear.
+  ///
+  /// `assigned_mr_id`, `region_id` and `is_active` are never sent, the same
+  /// contract as [create]: the first is this rep by definition, and sending
+  /// any of the three is a 422 naming the field.
+  Future<Person> update({
+    required int id,
+    required String name,
+    required String type,
+    required String mobile,
+    int? telecallerId,
+    String? email,
+    String? city,
+    String? address,
+    String? specialization,
+  }) async {
+    final envelope = await _api.patch(
+      AppConstants.person(id),
+      body: {
+        'name': name.trim(),
+        'type': type,
+        'mobile': mobile.trim(),
+        // Null, not absent: unassigning the telecaller is a change the form
+        // can make, and an absent key would read as "leave them on it".
+        'assigned_telecaller_id': telecallerId,
+        'email': _orNull(email),
+        'city': _orNull(city),
+        'address': _orNull(address),
+        // Only for a kind that keeps one. The server nulls it on the others
+        // anyway, and on an edit that matters: changing a doctor to a
+        // medical store has to take the specialization with it.
+        'specialization': _orNull(specialization),
+      },
+    );
+
+    return Person.fromJson(envelope.dataMap);
+  }
+
+  /// An optional field as the server reads it: trimmed text, or null for
+  /// "there is nothing in this box".
+  static String? _orNull(String? value) =>
+      (value ?? '').trim().isEmpty ? null : value!.trim();
 
   /// The kinds of client the form may offer, straight from the panel's
   /// master. A plain array, not a page.

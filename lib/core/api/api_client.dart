@@ -49,6 +49,11 @@ class ApiClient {
   Future<ApiEnvelope> post(String path, {Object? body}) =>
       _send(() => _dio.post(path, data: body));
 
+  /// Amending something already filed. PATCH, not PUT: the body carries only
+  /// the fields that changed, and the server leaves the rest alone.
+  Future<ApiEnvelope> patch(String path, {Object? body}) =>
+      _send(() => _dio.patch(path, data: body));
+
   Future<ApiEnvelope> _send(Future<Response<dynamic>> Function() run) async {
     final Response<dynamic> response;
 

@@ -36,7 +36,16 @@ class AppConstants {
   static const String checkOut = '/attendance/check-out';
 
   static const String visits = '/visits';
+
+  /// Correcting a visit this rep filed. Author-only server-side: another
+  /// rep's id is a 404, not a 403 (docs/api/v1-mr.md).
+  static String visit(int id) => '/visits/$id';
+
   static const String persons = '/persons';
+
+  /// Editing a client this rep is the MR of. Assignee-only server-side:
+  /// another rep's client is a 404, not a 403 (docs/api/v1-clients.md).
+  static String person(int id) => '/persons/$id';
 
   /// Shared with the telecaller app: both fill their product dropdown here.
   static const String products = '/products';

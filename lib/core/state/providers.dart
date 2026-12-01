@@ -9,6 +9,7 @@ import '../../features/visits/data/visits_repository.dart';
 import '../api/api_client.dart';
 import '../api/token_store.dart';
 import '../location/location_service.dart';
+import '../maps.dart';
 
 /// Filled in `main()` once SharedPreferences has opened, so nothing below
 /// has to be async just to read a token.
@@ -51,6 +52,10 @@ final apiClientProvider = Provider<ApiClient>((ref) {
 final locationServiceProvider = Provider<LocationService>(
   (ref) => const LocationService(),
 );
+
+/// Opens a client's address in the phone's map app. A provider so a widget
+/// test can hand the screen a launcher that records instead of leaving.
+final mapLauncherProvider = Provider<MapLauncher>((ref) => const MapLauncher());
 
 final authRepositoryProvider = Provider<AuthRepository>(
   (ref) => AuthRepository(

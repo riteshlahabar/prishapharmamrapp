@@ -1,6 +1,7 @@
 @Tags(['screenshot'])
 library;
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -8,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mr_app/core/api/api_envelope.dart';
+import 'package:mr_app/core/api/token_store.dart';
 import 'package:mr_app/core/app_theme.dart';
 import 'package:mr_app/core/state/providers.dart';
 import 'package:mr_app/features/attendance/domain/attendance.dart';
@@ -20,9 +22,12 @@ import 'package:mr_app/features/messages/domain/message.dart';
 import 'package:mr_app/features/messages/state/messages_controller.dart';
 import 'package:mr_app/features/messages/ui/inbox_screen.dart';
 import 'package:mr_app/features/visits/domain/visit.dart';
+import 'package:mr_app/features/visits/domain/visit_product_line.dart';
 import 'package:mr_app/features/visits/domain/visit_purpose.dart';
 import 'package:mr_app/features/visits/state/visits_controller.dart';
+import 'package:mr_app/features/visits/ui/visit_details_screen.dart';
 import 'package:mr_app/features/visits/ui/visits_screen.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Renders each screen to a PNG so the design can actually be looked at.
 /// Not golden assertions — these are for human review of the ProKit styling.
@@ -78,6 +83,138 @@ class _Visits extends VisitsController {
         hasMore: false,
       );
 }
+
+/// A fake HTTP stack answering every request with `test/fixtures/shopfront.png`.
+///
+/// The test binding fails real requests with a 400, which would put the photo
+/// card's "could not load" state in the golden instead of the design. These
+/// shots exist to be looked at, so the photo has to actually arrive. Installed
+/// with `HttpOverrides.runZoned` — see the visit-details shot.
+class _FakeHttpClient implements HttpClient {
+  // A field, not noSuchMethod: `NetworkImage` builds its shared client as
+  // `HttpClient()..autoUncompress = false`, and `super.noSuchMethod` throws
+  // on a setter.
+  @override
+  bool autoUncompress = true;
+
+  @override
+  Future<HttpClientRequest> getUrl(Uri url) async => _FakeHttpRequest();
+
+  @override
+  Future<HttpClientRequest> openUrl(String method, Uri url) async =>
+      _FakeHttpRequest();
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakeHttpRequest implements HttpClientRequest {
+  @override
+  final HttpHeaders headers = _FakeHttpHeaders();
+
+  // Settable fields rather than noSuchMethod: `super.noSuchMethod` throws on
+  // a setter, and callers do assign these before closing the request.
+  @override
+  bool followRedirects = true;
+
+  @override
+  int maxRedirects = 5;
+
+  @override
+  bool persistentConnection = true;
+
+  @override
+  int contentLength = -1;
+
+  @override
+  bool bufferOutput = true;
+
+  @override
+  Future<HttpClientResponse> close() async => _FakeHttpResponse();
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakeHttpHeaders implements HttpHeaders {
+  @override
+  void add(String name, Object value, {bool preserveHeaderCase = false}) {}
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakeHttpResponse implements HttpClientResponse {
+  static final _bytes = File('test/fixtures/shopfront.png').readAsBytesSync();
+
+  @override
+  int get statusCode => HttpStatus.ok;
+
+  @override
+  int get contentLength => _bytes.length;
+
+  @override
+  HttpClientResponseCompressionState get compressionState =>
+      HttpClientResponseCompressionState.notCompressed;
+
+  @override
+  StreamSubscription<List<int>> listen(
+    void Function(List<int> event)? onData, {
+    Function? onError,
+    void Function()? onDone,
+    bool? cancelOnError,
+  }) {
+    return Stream<List<int>>.value(_bytes).listen(
+      onData,
+      onError: onError,
+      onDone: onDone,
+      cancelOnError: cancelOnError,
+    );
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// A fully-filled visit for the detail screen: every row on it has something
+/// to show, which is the point of looking at this one.
+final _detailedVisit = Visit(
+  id: 3,
+  purpose: VisitPurpose.productDetailing,
+  purposeLabel: 'Product detailing',
+  personName: 'Dr Meera Joshi',
+  personTypeLabel: 'doctor',
+  personMobile: '98220 44556',
+  personCity: 'Pune',
+  visitDate: DateTime(2026, 11, 22),
+  inTime: '10:15',
+  outTime: '10:45',
+  durationMinutes: 30,
+  latitude: 18.5204,
+  longitude: 73.8567,
+  locationFetchedAt: DateTime(2026, 11, 22, 10, 14),
+  hasPhoto: true,
+  photoUrl: 'https://crm.example.test/api/v1/visits/3/photo',
+  photoTakenAt: DateTime(2026, 11, 22, 10, 16),
+  recordedAt: DateTime(2026, 11, 22, 10, 47),
+  notes: 'Discussed the new cardio line. Asked for samples on the next round.',
+  products: const [
+    VisitProductLine(
+      productId: 1,
+      name: 'Cardiozen 10mg',
+      boxQty: 3,
+      unitCost: 120.50,
+      lineTotal: 361.50,
+    ),
+    VisitProductLine(
+      productId: 2,
+      name: 'Pharmavit D3',
+      boxQty: 2,
+      unitCost: 86,
+      lineTotal: 172,
+    ),
+  ],
+);
 
 class _Inbox extends InboxController {
   @override
@@ -193,14 +330,30 @@ ThemeData get reviewTheme {
 ///
 /// Takes the whole tree rather than a list of overrides because Riverpod 3
 /// does not export the `Override` type, so a helper cannot name it.
-Future<void> shoot(WidgetTester tester, String name, Widget tree) async {
-  // A typical mid-range Android handset, which is what reps carry.
-  tester.view.physicalSize = const Size(1080, 2160);
+Future<void> shoot(
+  WidgetTester tester,
+  String name,
+  Widget tree, {
+  double physicalHeight = 2160,
+}) async {
+  // A typical mid-range Android handset, which is what reps carry. A screen
+  // that scrolls well past one of those is shot taller instead: the point of
+  // these is to look at the whole design, not to prove it scrolls.
+  tester.view.physicalSize = Size(1080, physicalHeight);
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);
 
   await loadFonts();
   await tester.pumpWidget(tree);
+
+  // Real async time, for a screen with a network image on it: the fetch and
+  // the decode are genuinely asynchronous, and `pumpAndSettle` alone only
+  // advances the fake clock. (`pump` is illegal inside `runAsync`, which is
+  // why this is a bare delay between two pumps.)
+  await tester.runAsync(
+    () => Future<void>.delayed(const Duration(milliseconds: 50)),
+  );
+
   await tester.pumpAndSettle();
 
   await expectLater(
@@ -289,6 +442,39 @@ void main() {
         ],
         child: MaterialApp(theme: reviewTheme, home: const VisitsScreen()),
       ),
+    );
+  });
+
+  testWidgets('visit details', (t) async {
+    // The photo goes up with the app's bearer token, so this screen needs a
+    // token store and something on the other end of the request.
+    SharedPreferences.setMockInitialValues({'auth_token': 'screenshot'});
+    final tokens = await TokenStore.open();
+
+    // `HttpOverrides.runZoned`, not `HttpOverrides.global`: the test binding
+    // already runs the body inside a zone whose override fails every request
+    // with a 400, and a zone-scoped override beats the global one. Nesting a
+    // zone inside it is the only way to be heard.
+    await HttpOverrides.runZoned(
+      () => shoot(
+        t,
+        'visit_details',
+        ProviderScope(
+          overrides: [
+            authControllerProvider.overrideWith(_Auth.new),
+            unreadCountProvider.overrideWith(_Unread.new),
+            tokenStoreProvider.overrideWithValue(tokens),
+          ],
+          child: MaterialApp(
+            theme: reviewTheme,
+            home: VisitDetailsScreen(visit: _detailedVisit),
+          ),
+        ),
+        // Two handsets tall: this screen runs from the header to the product
+        // lines, and a one-screen shot would cut it at the photo.
+        physicalHeight: 4200,
+      ),
+      createHttpClient: (_) => _FakeHttpClient(),
     );
   });
 

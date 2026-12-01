@@ -18,15 +18,37 @@
         "name": "Phase3 Region",
         "code": "P3R"
       }
+    },
+    {
+      "id": 2,
+      "name": "Shree Medical",
+      "type": "medical",
+      "type_label": "Medical store",
+      "mobile": "9300000012",
+      "email": "shree@example.com",
+      "address": "12 Market Road",
+      "city": "Pune",
+      "specialization": null,
+      "is_active": true,
+      "region": {
+        "id": 1,
+        "name": "Phase3 Region",
+        "code": "P3R"
+      },
+      "assigned_telecaller": {
+        "id": 5,
+        "name": "Rohit Kale",
+        "mobile": "9300000099"
+      }
     }
   ],
   "meta": {
     "current_page": 1,
     "last_page": 1,
     "per_page": 20,
-    "total": 1,
+    "total": 2,
     "from": 1,
-    "to": 1,
+    "to": 2,
     "has_more": false
   }
 }

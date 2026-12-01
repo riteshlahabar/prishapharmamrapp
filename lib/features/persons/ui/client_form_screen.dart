@@ -7,20 +7,32 @@ import '../../../core/state/providers.dart';
 import '../../../core/widgets/app_feedback.dart';
 import '../domain/assignee.dart';
 import '../domain/client_type.dart';
+import '../domain/person.dart';
 import '../state/persons_controller.dart';
 
-/// Add Client, from the MR app.
+/// Add Client — or correct one, when [client] is given.
 ///
 /// This rep becomes the client's MR — the server takes that from the token —
-/// and the telecaller is chosen here. The region is not asked for: the server
-/// files the client in this rep's own territory, so there is no field for a
-/// device to get wrong.
+/// and the telecaller may be chosen here, or left unassigned for an admin to
+/// set from the panel. The region is not asked for: the server files the
+/// client in this rep's own territory, so there is no field for a device to
+/// get wrong.
 ///
 /// Both dropdowns come from the server: the kinds of client are a master an
 /// admin edits, and the telecaller list is every active one, because handing
 /// a client across territories is the point of the feature.
+///
+/// Editing is the same form with nothing taken away, unlike a visit
+/// amendment — a client is a record of who someone *is*, not evidence of
+/// where a rep stood, so a mistyped name or a moved clinic is simply a
+/// correction. The one thing an edit cannot do is hand the client to another
+/// MR: the server refuses it (docs/api/v1-clients.md), because the client
+/// would then vanish from the list the rep is standing in.
 class ClientFormScreen extends ConsumerStatefulWidget {
-  const ClientFormScreen({super.key});
+  const ClientFormScreen({this.client, super.key});
+
+  /// The client being corrected, or null to add one.
+  final Person? client;
 
   @override
   ConsumerState<ClientFormScreen> createState() => _ClientFormScreenState();
@@ -35,13 +47,42 @@ class _ClientFormScreenState extends ConsumerState<ClientFormScreen> {
   final _address = TextEditingController();
   final _specialization = TextEditingController();
 
-  ClientType? _type;
-  Assignee? _telecaller;
+  /// The dropdowns hold the *value the server wants* — a type slug and a
+  /// telecaller id — rather than the objects they were picked from. That is
+  /// what makes reopening the form on a saved client straightforward: the
+  /// client carries the slug and the id, and neither has to be matched back
+  /// to an item in a list that may still be loading.
+  String? _typeSlug;
+  int? _telecallerId;
 
   bool _busy = false;
 
   /// Field errors the server sent back, keyed as it named them.
   Map<String, List<String>> _serverErrors = const {};
+
+  Person? get _editing => widget.client;
+
+  bool get _isEdit => _editing != null;
+
+  @override
+  void initState() {
+    super.initState();
+
+    final client = _editing;
+
+    if (client != null) {
+      // An edit opens on what is on file, so the rep changes one thing and
+      // leaves the rest alone.
+      _name.text = client.name;
+      _mobile.text = client.mobile ?? '';
+      _email.text = client.email ?? '';
+      _city.text = client.city ?? '';
+      _address.text = client.address ?? '';
+      _specialization.text = client.specialization ?? '';
+      _typeSlug = client.type.isEmpty ? null : client.type;
+      _telecallerId = client.telecallerId;
+    }
+  }
 
   @override
   void dispose() {
@@ -54,6 +95,18 @@ class _ClientFormScreenState extends ConsumerState<ClientFormScreen> {
     super.dispose();
   }
 
+  /// Whether the kind of client currently picked carries a specialization.
+  ///
+  /// Read off the loaded master rather than remembered from the picked item,
+  /// because on an edit the slug arrives before the list does. Until the
+  /// list is in, an existing specialization is reason enough to keep showing
+  /// the field — so reopening a doctor never hides text already on record.
+  bool _hasSpecialization(List<ClientType>? types) {
+    final match = types?.where((type) => type.slug == _typeSlug).firstOrNull;
+
+    return match?.hasSpecialization ?? _specialization.text.isNotEmpty;
+  }
+
   Future<void> _save() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
@@ -62,24 +115,45 @@ class _ClientFormScreenState extends ConsumerState<ClientFormScreen> {
       _serverErrors = const {};
     });
 
+    final keepsSpecialization = _hasSpecialization(
+      ref.read(clientTypesProvider).value,
+    );
+
     try {
-      await ref.read(personsRepositoryProvider).create(
-        name: _name.text,
-        type: _type!.slug,
-        mobile: _mobile.text,
-        telecallerId: _telecaller!.id,
-        email: _email.text,
-        city: _city.text,
-        address: _address.text,
-        // Only sent for a kind that keeps one; the server nulls it on the
-        // others anyway, and this keeps the two from disagreeing.
-        specialization: _type!.hasSpecialization ? _specialization.text : null,
-      );
+      final repository = ref.read(personsRepositoryProvider);
+      final client = _editing;
+
+      if (client == null) {
+        await repository.create(
+          name: _name.text,
+          type: _typeSlug!,
+          mobile: _mobile.text,
+          telecallerId: _telecallerId,
+          email: _email.text,
+          city: _city.text,
+          address: _address.text,
+          // Only sent for a kind that keeps one; the server nulls it on the
+          // others anyway, and this keeps the two from disagreeing.
+          specialization: keepsSpecialization ? _specialization.text : null,
+        );
+      } else {
+        await repository.update(
+          id: client.id,
+          name: _name.text,
+          type: _typeSlug!,
+          mobile: _mobile.text,
+          telecallerId: _telecallerId,
+          email: _email.text,
+          city: _city.text,
+          address: _address.text,
+          specialization: keepsSpecialization ? _specialization.text : null,
+        );
+      }
 
       invalidateClientLists(ref);
 
       if (mounted) {
-        showNotice(context, 'Client added.');
+        showNotice(context, _isEdit ? 'Client updated.' : 'Client added.');
         Navigator.of(context).pop();
       }
     } on ApiFailure catch (failure) {
@@ -96,9 +170,10 @@ class _ClientFormScreenState extends ConsumerState<ClientFormScreen> {
   Widget build(BuildContext context) {
     final types = ref.watch(clientTypesProvider);
     final telecallers = ref.watch(telecallersProvider);
+    final keepsSpecialization = _hasSpecialization(types.value);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Add client')),
+      appBar: AppBar(title: Text(_isEdit ? 'Edit client' : 'Add client')),
       body: SafeArea(
         child: Form(
           key: _formKey,
@@ -113,9 +188,8 @@ class _ClientFormScreenState extends ConsumerState<ClientFormScreen> {
                   prefixIcon: const Icon(Icons.badge_outlined),
                   errorText: _serverErrors['name']?.first,
                 ),
-                validator: (value) => (value ?? '').trim().isEmpty
-                    ? 'Enter the client\'s name'
-                    : null,
+                validator: (value) =>
+                    (value ?? '').trim().isEmpty ? 'Enter a name' : null,
               ),
               const SizedBox(height: 14),
               types.when(
@@ -124,8 +198,14 @@ class _ClientFormScreenState extends ConsumerState<ClientFormScreen> {
                   error: error,
                   onRetry: () => ref.invalidate(clientTypesProvider),
                 ),
-                data: (list) => DropdownButtonFormField<ClientType>(
-                  initialValue: _type,
+                data: (list) => DropdownButtonFormField<String>(
+                  initialValue: list.any((type) => type.slug == _typeSlug)
+                      ? _typeSlug
+                      // A type retired since the client was filed is no
+                      // longer offered, so the field opens empty and the
+                      // validator asks for a current one rather than saving
+                      // a slug the server would refuse.
+                      : null,
                   isExpanded: true,
                   decoration: InputDecoration(
                     labelText: 'Type',
@@ -135,16 +215,14 @@ class _ClientFormScreenState extends ConsumerState<ClientFormScreen> {
                   items: [
                     for (final type in list)
                       DropdownMenuItem(
-                        value: type,
-                        child: Text(
-                          type.label,
-                          overflow: TextOverflow.ellipsis,
-                        ),
+                        value: type.slug,
+                        child: Text(type.label, overflow: TextOverflow.ellipsis),
                       ),
                   ],
-                  onChanged: (value) => setState(() => _type = value),
-                  validator: (value) =>
-                      value == null ? 'Pick what kind of client this is' : null,
+                  onChanged: (value) => setState(() => _typeSlug = value),
+                  validator: (value) => (value ?? '').isEmpty
+                      ? 'Pick what kind of client this is'
+                      : null,
                 ),
               ),
               const SizedBox(height: 14),
@@ -164,7 +242,7 @@ class _ClientFormScreenState extends ConsumerState<ClientFormScreen> {
               ),
               // Only the kinds flagged for it carry one — a doctor does, a
               // medical store does not.
-              if (_type?.hasSpecialization ?? false) ...[
+              if (keepsSpecialization) ...[
                 const SizedBox(height: 14),
                 TextFormField(
                   controller: _specialization,
@@ -205,6 +283,10 @@ class _ClientFormScreenState extends ConsumerState<ClientFormScreen> {
                   labelText: 'Address (optional)',
                   alignLabelWithHint: true,
                   errorText: _serverErrors['address']?.first,
+                  // The address is what the map button on My Clients hands
+                  // to the phone, so it is worth more than a line nobody
+                  // reads — say so where it is typed.
+                  helperText: 'Used by the map button on My clients',
                 ),
               ),
               const SizedBox(height: 4),
@@ -214,44 +296,52 @@ class _ClientFormScreenState extends ConsumerState<ClientFormScreen> {
                   error: error,
                   onRetry: () => ref.invalidate(telecallersProvider),
                 ),
-                data: (list) => DropdownButtonFormField<Assignee>(
-                  initialValue: _telecaller,
+                data: (list) => DropdownButtonFormField<int?>(
+                  initialValue: list.any((person) => person.id == _telecallerId)
+                      ? _telecallerId
+                      // A telecaller since deactivated drops off the list;
+                      // the field opens unassigned rather than offering an
+                      // id the server will refuse.
+                      : null,
                   isExpanded: true,
                   decoration: InputDecoration(
-                    labelText: 'Assign to telecaller',
+                    labelText: 'Assign to telecaller (optional)',
                     prefixIcon: const Icon(Icons.headset_mic_outlined),
                     errorText: _serverErrors['assigned_telecaller_id']?.first,
                   ),
                   items: [
+                    // Leaving it unassigned is a choice the form has to offer,
+                    // not just a validator it skips.
+                    const DropdownMenuItem(
+                      value: null,
+                      child: Text('Not assigned'),
+                    ),
                     for (final person in list)
                       DropdownMenuItem(
-                        value: person,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(
-                              person.name,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            // Where they work: the list is every telecaller,
-                            // not only the ones covering this territory.
-                            Text(
-                              person.subtitle,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: AppTheme.textSecondary,
-                                fontSize: 11.5,
-                              ),
-                            ),
-                          ],
+                        value: person.id,
+                        child: _TelecallerOption(person: person),
+                      ),
+                  ],
+                  // The closed field is one text line tall, far shorter than
+                  // a menu row, so the chosen telecaller shows as a name
+                  // alone here. Without this the two-line option widget is
+                  // laid out inside the field and overflows it.
+                  selectedItemBuilder: (context) => [
+                    const Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text('Not assigned'),
+                    ),
+                    for (final person in list)
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          person.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ),
                   ],
-                  onChanged: (value) => setState(() => _telecaller = value),
-                  validator: (value) => value == null
-                      ? 'Pick the telecaller who will call this client'
-                      : null,
+                  onChanged: (value) => setState(() => _telecallerId = value),
                 ),
               ),
               const SizedBox(height: 16),
@@ -266,14 +356,17 @@ class _ClientFormScreenState extends ConsumerState<ClientFormScreen> {
                           color: Colors.white,
                         ),
                       )
-                    : const Text('Save client'),
+                    : Text(_isEdit ? 'Save changes' : 'Save client'),
               ),
               const SizedBox(height: 8),
-              const Text(
-                'You will be the medical rep on this client, and it will be '
-                'filed in your region.',
+              Text(
+                _isEdit
+                    ? 'You stay the medical rep on this client. Only an admin '
+                          'can move it to another rep.'
+                    : 'You will be the medical rep on this client, and it will '
+                          'be filed in your region.',
                 textAlign: TextAlign.center,
-                style: TextStyle(
+                style: const TextStyle(
                   color: AppTheme.textSecondary,
                   fontSize: 12,
                 ),
@@ -282,6 +375,36 @@ class _ClientFormScreenState extends ConsumerState<ClientFormScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// One telecaller in the dropdown: the name, and where they work under it.
+///
+/// The region line is why the row is worth more than a name — the list is
+/// every active telecaller, not only those covering this rep's territory.
+class _TelecallerOption extends StatelessWidget {
+  const _TelecallerOption({required this.person});
+
+  final Assignee person;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisAlignment: MainAxisAlignment.center,
+      // Takes only the height the two lines need, so a row shorter than a
+      // menu item leaves it alone instead of overflowing it.
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(person.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+        Text(
+          person.subtitle,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(color: AppTheme.textSecondary, fontSize: 11.5),
+        ),
+      ],
     );
   }
 }

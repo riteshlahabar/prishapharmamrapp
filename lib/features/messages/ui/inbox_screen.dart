@@ -1,8 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/app_theme.dart';
+import '../../../core/app_time.dart';
 import '../../../core/widgets/app_feedback.dart';
 import '../../../core/widgets/brand.dart';
 import '../domain/message.dart';
@@ -176,8 +176,7 @@ class _MessageTile extends StatelessWidget {
                         Text(
                           message.sentAt == null
                               ? ''
-                              : DateFormat('d MMM, h:mm a')
-                                    .format(message.sentAt!.toLocal()),
+                              : AppTime.dayClock(message.sentAt!),
                           style: const TextStyle(
                             color: AppTheme.textSecondary,
                             fontSize: 11,
@@ -221,7 +220,7 @@ class _MessageSheet extends StatelessWidget {
               if (message.fromName != null) 'From ${message.fromName}',
               if (message.personName != null) 'about ${message.personName}',
               if (message.sentAt != null)
-                DateFormat('d MMM y, h:mm a').format(message.sentAt!.toLocal()),
+                AppTime.stamp(message.sentAt!),
             ].join(' · '),
             style: const TextStyle(color: AppTheme.textSecondary, fontSize: 12),
           ),

@@ -42,6 +42,11 @@ dependencies:
   # coordinates the device reads.
   geolocator: ^14.1.2
 
+  # My Clients hands a client's address to the phone's map app, so the rep
+  # can navigate to the next call. url_launcher only *starts* the intent —
+  # there is no map surface in this app and no API key to hold.
+  url_launcher: ^6.3.1
+
   # The shopfront photo on a visit. image_picker, not camera: it hands the
   # shutter to the phone's own camera app, so there is no preview surface to
   # build and no camera permission of our own to request on Android.

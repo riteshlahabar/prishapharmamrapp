@@ -1,0 +1,146 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:mr_app/core/api/api_envelope.dart';
+import 'package:mr_app/core/app_theme.dart';
+import 'package:mr_app/core/maps.dart';
+import 'package:mr_app/core/state/providers.dart';
+import 'package:mr_app/features/persons/domain/person.dart';
+import 'package:mr_app/features/persons/state/persons_controller.dart';
+import 'package:mr_app/features/persons/ui/my_clients_screen.dart';
+
+/// The two buttons on a client row: correct the client, or go there.
+///
+/// Saving cannot be driven here without a server, so what is checked is this
+/// screen's own half — that both buttons are on every row, that the map one
+/// is dead on a client with no address rather than opening a search for a
+/// name, and that what it hands the phone is the address a rep would have
+/// typed.
+void main() {
+  const withAddress = Person(
+    id: 7,
+    name: 'Dr Meera Joshi',
+    type: 'doctor',
+    typeLabel: 'Doctor',
+    mobile: '9876543210',
+    address: '12 Clinic Road',
+    city: 'Pune',
+  );
+
+  const withoutAddress = Person(
+    id: 8,
+    name: 'Shree Medical',
+    type: 'medical',
+    typeLabel: 'Medical store',
+    mobile: '9876500000',
+  );
+
+  /// Records what the screen asked the phone to open instead of leaving.
+  late List<String> opened;
+
+  Future<void> pump(WidgetTester tester, List<Person> clients) async {
+    opened = [];
+
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          myClientsProvider.overrideWith(
+            (ref) async => Paginated<Person>(
+              items: clients,
+              page: 1,
+              lastPage: 1,
+              total: clients.length,
+              hasMore: false,
+            ),
+          ),
+          mapLauncherProvider.overrideWithValue(_RecordingLauncher(opened)),
+        ],
+        child: MaterialApp.router(
+          theme: AppTheme.light,
+          // A router, because the edit button pushes a route. The edit
+          // screen itself is not what is under test, so the location only
+          // has to exist.
+          routerConfig: GoRouter(
+            initialLocation: '/clients',
+            routes: [
+              GoRoute(
+                path: '/clients',
+                builder: (context, state) => const MyClientsScreen(),
+                routes: [
+                  GoRoute(
+                    path: ':id/edit',
+                    builder: (context, state) =>
+                        const Scaffold(body: Text('edit screen')),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('every row offers both actions', (tester) async {
+    await pump(tester, [withAddress, withoutAddress]);
+
+    expect(find.byTooltip('Edit client'), findsNWidgets(2));
+    expect(find.byTooltip('Open address in maps'), findsOneWidget);
+    // The one with nothing to look up keeps its button, disabled, and says
+    // why — so the row does not change shape from client to client.
+    expect(find.byTooltip('No address on this client yet'), findsOneWidget);
+  });
+
+  testWidgets('the map button hands over the name and the address', (
+    tester,
+  ) async {
+    await pump(tester, [withAddress]);
+
+    await tester.tap(find.byTooltip('Open address in maps'));
+    await tester.pumpAndSettle();
+
+    expect(opened, ['Dr Meera Joshi, 12 Clinic Road, Pune']);
+  });
+
+  testWidgets('a client with no address opens nothing', (tester) async {
+    await pump(tester, [withoutAddress]);
+
+    await tester.tap(
+      find.byTooltip('No address on this client yet'),
+      warnIfMissed: false,
+    );
+    await tester.pumpAndSettle();
+
+    expect(opened, isEmpty);
+  });
+
+  testWidgets('the edit button opens the form on that client', (tester) async {
+    await pump(tester, [withAddress]);
+
+    await tester.tap(find.byTooltip('Edit client'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('edit screen'), findsOneWidget);
+  });
+}
+
+/// A [MapLauncher] that writes down the query instead of leaving the app.
+class _RecordingLauncher extends MapLauncher {
+  const _RecordingLauncher(this.opened);
+
+  final List<String> opened;
+
+  @override
+  Future<bool> openPlace(String query) async {
+    opened.add(query);
+
+    return true;
+  }
+}

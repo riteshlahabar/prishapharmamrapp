@@ -94,6 +94,19 @@ void main() {
     expect(person.typeLabel, isNotEmpty);
     expect(person.regionName, isNotEmpty);
     expect(person.subtitle, contains(person.typeLabel));
+    // Nothing to put on a map: the row carries neither a street nor a city.
+    expect(person.hasPlace, isFalse);
+
+    // The second row is the shape the other app hands over — an address to
+    // navigate to, and the telecaller on the other side of the client. Both
+    // are what My Clients' two buttons are built on.
+    final handedOver = page.items[1];
+    expect(handedOver.email, 'shree@example.com');
+    expect(handedOver.address, '12 Market Road');
+    expect(handedOver.telecallerId, 5);
+    expect(handedOver.telecallerName, 'Rohit Kale');
+    expect(handedOver.hasPlace, isTrue);
+    expect(handedOver.mapQuery, 'Shree Medical, 12 Market Road, Pune');
   });
 
   test('messages parse, with read state derived server-side', () {
