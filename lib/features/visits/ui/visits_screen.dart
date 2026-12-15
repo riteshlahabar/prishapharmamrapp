@@ -338,7 +338,8 @@ class _VisitTile extends StatelessWidget {
                   if (visit.products.isNotEmpty)
                     _Fact(
                       icon: Icons.inventory_2_outlined,
-                      text: '${visit.products.length} product'
+                      text:
+                          '${visit.products.length} product'
                           '${visit.products.length == 1 ? '' : 's'}',
                     ),
                 ],

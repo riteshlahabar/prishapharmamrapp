@@ -361,9 +361,9 @@ class _ClientFormScreenState extends ConsumerState<ClientFormScreen> {
               const SizedBox(height: 8),
               Text(
                 _isEdit
-                    ? 'You stay the medical rep on this client. Only an admin '
-                          'can move it to another rep.'
-                    : 'You will be the medical rep on this client, and it will '
+                    ? 'You stay the MR on this client. Only an admin '
+                          'can move it to another MR.'
+                    : 'You will be the MR on this client, and it will '
                           'be filed in your region.',
                 textAlign: TextAlign.center,
                 style: const TextStyle(

@@ -9,7 +9,7 @@ import '../../../core/state/providers.dart';
 import '../../../core/widgets/app_feedback.dart';
 import '../../../core/widgets/brand.dart';
 import '../../persons/domain/person.dart';
-import '../../persons/state/persons_controller.dart';
+import '../../persons/ui/client_picker_field.dart';
 import '../../products/domain/product.dart';
 import '../../products/ui/product_lines_field.dart';
 import '../domain/visit.dart';
@@ -20,14 +20,14 @@ import 'visit_photo_field.dart';
 
 /// Files one visit — or corrects one already filed, when [visit] is given.
 ///
-/// The person list is the rep's own assignments, fetched from the server —
+/// The client list is the rep's own assignments, searched on the server —
 /// there is no free-text name, because the server will only accept a
 /// `person_id` that exists and is active.
 ///
 /// Editing is the same form with three things taken away, because the server
 /// will not amend them either (docs/api/v1-mr.md):
 ///
-/// - the person, which would re-point the visit and rewrite history;
+/// - the client, which would re-point the visit and rewrite history;
 /// - the GPS fix and the photo, which are the evidence that the rep was
 ///   standing there — evidence that can be re-taken later is not evidence.
 ///
@@ -150,7 +150,7 @@ class _VisitFormScreenState extends ConsumerState<VisitFormScreen> {
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
     if (_purpose == null || (!_isEdit && _person == null)) {
-      showNotice(context, 'Pick a person and a purpose.', isError: true);
+      showNotice(context, 'Pick a client and a purpose.', isError: true);
 
       return;
     }
@@ -224,9 +224,7 @@ class _VisitFormScreenState extends ConsumerState<VisitFormScreen> {
     final editing = _editing;
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(_isEdit ? 'Edit visit' : 'Add visit'),
-      ),
+      appBar: AppBar(title: Text(_isEdit ? 'Edit visit' : 'Add visit')),
       body: SafeArea(
         child: Form(
           key: _formKey,
@@ -236,7 +234,7 @@ class _VisitFormScreenState extends ConsumerState<VisitFormScreen> {
               if (editing == null) ...[
                 _locationBanner(),
                 const SizedBox(height: 16),
-                _personField(),
+                _clientField(),
               ] else
                 _lockedFields(editing),
               const SizedBox(height: 14),
@@ -308,8 +306,11 @@ class _VisitFormScreenState extends ConsumerState<VisitFormScreen> {
               // Below the notes, as on the telecaller's call sheet: the
               // same field in both apps.
               ProductLinesField(
-                subtitle: 'Optional — what you detailed, and how many boxes',
-                initial: [for (final line in editing?.products ?? const []) line.input],
+                subtitle:
+                    'Optional — from the list, or a custom item of your own',
+                initial: [
+                  for (final line in editing?.products ?? const []) line.input,
+                ],
                 onChanged: (lines) => _products = lines,
               ),
               const SizedBox(height: 14),
@@ -334,37 +335,13 @@ class _VisitFormScreenState extends ConsumerState<VisitFormScreen> {
   }
 
   /// Who the visit was on. New entries only: the list is the rep's own
-  /// assignments, fetched from the server, because a `person_id` is the only
+  /// assignments, searched on the server, because a `person_id` is the only
   /// thing the API will take.
-  Widget _personField() {
-    final persons = ref.watch(personsSearchProvider(''));
-
-    return persons.when(
-      loading: () => const LinearProgressIndicator(),
-      error: (error, _) => ErrorPanel(
-        error: error,
-        onRetry: () => ref.invalidate(personsSearchProvider('')),
-      ),
-      data: (list) => DropdownButtonFormField<Person>(
-        initialValue: _person,
-        isExpanded: true,
-        decoration: InputDecoration(
-          labelText: 'Person',
-          prefixIcon: const Icon(Icons.person_outline),
-          errorText: _serverErrors['person_id']?.first,
-        ),
-        items: [
-          for (final person in list)
-            DropdownMenuItem(
-              value: person,
-              child: Text(person.name, overflow: TextOverflow.ellipsis),
-            ),
-        ],
-        onChanged: (value) => setState(() => _person = value),
-        validator: (value) => value == null ? 'Pick who you visited' : null,
-      ),
-    );
-  }
+  Widget _clientField() => ClientPickerField(
+    value: _person,
+    errorText: _serverErrors['person_id']?.first,
+    onChanged: (client) => setState(() => _person = client),
+  );
 
   /// What an amendment cannot touch, shown rather than hidden: the rep needs
   /// to know *which* visit they are editing, and that the person, the fix

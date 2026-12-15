@@ -20,12 +20,15 @@ dependencies:
   # the two gives "TextTheme can't be assigned to TextTheme". So everything
   # in lib/ imports material_ui.
   #
-  # Held at 1.2.0, and google_fonts at 8.x, because the installed Flutter is
-  # 3.44.4 (Dart 3.12.2): material_ui 1.4.0+ and google_fonts 9 both require
-  # Dart ^3.13.0, and 1.3.0 is retracted on pub. google_fonts 8.x has not
-  # migrated, so it cannot hand material_ui a TextTheme - see the note in
-  # lib/core/app_theme.dart. Upgrading Flutter to a Dart >=3.13 toolchain is
-  # what unpins all of this; raise both together when that happens.
+  # Held at 1.2.0 because the installed Flutter is 3.44.4 (Dart 3.12.2) and
+  # material_ui 1.4.0+ requires Dart ^3.13.0, while 1.3.0 is retracted on
+  # pub. Upgrading Flutter to a Dart >=3.13 toolchain is what unpins this.
+  #
+  # google_fonts used to sit here to register Poppins. It is gone: on web it
+  # fetched the family from fonts.gstatic.com at runtime, which costs a round
+  # trip on every cold open and flashes the fallback face until it lands.
+  # Poppins now ships in assets/fonts (see `fonts:` below), so the family is
+  # in the bundle on all three platforms and the app needs no font network.
   material_ui: ^1.2.0
 
   # State. Riverpod, not the MobX the ProKit design ships with — we harvest
@@ -35,7 +38,6 @@ dependencies:
   go_router: ^18.1.4
   dio: ^5.11.1
   shared_preferences: ^2.5.6
-  google_fonts: ^8.2.1
   intl: ^0.20.2
 
   # Attendance punches and visits are geo-stamped; the server stores the
@@ -63,3 +65,18 @@ flutter:
 
   assets:
     - assets/images/
+
+  # Bundled rather than fetched. Only the four weights the theme actually
+  # names are here — w400/w500/w600/w700 — because every extra face is dead
+  # weight in the web bundle the rep downloads on first open.
+  fonts:
+    - family: Poppins
+      fonts:
+        - asset: assets/fonts/Poppins-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Poppins-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Poppins-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Poppins-Bold.ttf
+          weight: 700

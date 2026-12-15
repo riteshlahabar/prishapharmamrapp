@@ -36,9 +36,7 @@ class VisitPhotoView extends ConsumerWidget {
       height: height,
       width: double.infinity,
       fit: fit,
-      headers: {
-        if ((token ?? '').isNotEmpty) 'Authorization': 'Bearer $token',
-      },
+      headers: {if ((token ?? '').isNotEmpty) 'Authorization': 'Bearer $token'},
       loadingBuilder: (context, child, progress) {
         if (progress == null) return child;
 
@@ -50,8 +48,7 @@ class VisitPhotoView extends ConsumerWidget {
             strokeWidth: 2,
             value: progress.expectedTotalBytes == null
                 ? null
-                : progress.cumulativeBytesLoaded /
-                      progress.expectedTotalBytes!,
+                : progress.cumulativeBytesLoaded / progress.expectedTotalBytes!,
           ),
         );
       },

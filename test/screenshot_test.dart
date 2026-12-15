@@ -42,46 +42,46 @@ class _Att extends AttendanceController {
 class _Auth extends AuthController {
   @override
   AppUser? build() => const AppUser(
-        id: 1,
-        name: 'Asha Patel',
-        email: 'asha.patel@prishapharma.in',
-        role: 'mr',
-        mobile: '98200 11223',
-        regions: [Region(id: 1, name: 'Pune West', code: 'PW')],
-      );
+    id: 1,
+    name: 'Asha Patel',
+    email: 'asha.patel@prishapharma.in',
+    role: 'mr',
+    mobile: '98200 11223',
+    regions: [Region(id: 1, name: 'Pune West', code: 'PW')],
+  );
 }
 
 class _Visits extends VisitsController {
   @override
   Future<Paginated<Visit>> build() async => Paginated(
-        items: [
-          Visit(
-            id: 3,
-            purpose: VisitPurpose.productDetailing,
-            purposeLabel: 'Product detailing',
-            personName: 'Dr Meera Joshi',
-            visitDate: DateTime(2026, 11, 22),
-            inTime: '10:15',
-            outTime: '10:45',
-            latitude: 18.52,
-            longitude: 73.85,
-            notes: 'Discussed the new cardio line. Asked for samples.',
-          ),
-          Visit(
-            id: 2,
-            purpose: VisitPurpose.sampleDrop,
-            purposeLabel: 'Sample drop',
-            personName: 'Sunrise Medical Store',
-            visitDate: DateTime(2026, 11, 21),
-            inTime: '16:00',
-            outTime: '16:10',
-          ),
-        ],
-        page: 1,
-        lastPage: 1,
-        total: 2,
-        hasMore: false,
-      );
+    items: [
+      Visit(
+        id: 3,
+        purpose: VisitPurpose.productDetailing,
+        purposeLabel: 'Product detailing',
+        personName: 'Dr Meera Joshi',
+        visitDate: DateTime(2026, 11, 22),
+        inTime: '10:15',
+        outTime: '10:45',
+        latitude: 18.52,
+        longitude: 73.85,
+        notes: 'Discussed the new cardio line. Asked for samples.',
+      ),
+      Visit(
+        id: 2,
+        purpose: VisitPurpose.sampleDrop,
+        purposeLabel: 'Sample drop',
+        personName: 'Sunrise Medical Store',
+        visitDate: DateTime(2026, 11, 21),
+        inTime: '16:00',
+        outTime: '16:10',
+      ),
+    ],
+    page: 1,
+    lastPage: 1,
+    total: 2,
+    hasMore: false,
+  );
 }
 
 /// A fake HTTP stack answering every request with `test/fixtures/shopfront.png`.
@@ -201,6 +201,7 @@ final _detailedVisit = Visit(
   products: const [
     VisitProductLine(
       productId: 1,
+      isCustom: false,
       name: 'Cardiozen 10mg',
       boxQty: 3,
       unitCost: 120.50,
@@ -208,6 +209,7 @@ final _detailedVisit = Visit(
     ),
     VisitProductLine(
       productId: 2,
+      isCustom: false,
       name: 'Pharmavit D3',
       boxQty: 2,
       unitCost: 86,
@@ -219,31 +221,32 @@ final _detailedVisit = Visit(
 class _Inbox extends InboxController {
   @override
   Future<Paginated<Message>> build() async => Paginated(
-        items: [
-          Message(
-            id: 18,
-            subject: 'Dr Phase3 wants a sample',
-            body: 'Spoke to the doctor this morning. They asked for a sample '
-                'pack of the new line on your next round.',
-            isRead: false,
-            fromName: 'Ravi (telecaller)',
-            personName: 'Dr Meera Joshi',
-            sentAt: DateTime(2026, 11, 22, 9, 12),
-          ),
-          Message(
-            id: 17,
-            subject: 'Pharmacy asked about delivery',
-            body: 'Sunrise Medical want to know the next delivery date.',
-            isRead: true,
-            fromName: 'Ravi (telecaller)',
-            sentAt: DateTime(2026, 11, 20, 15, 40),
-          ),
-        ],
-        page: 1,
-        lastPage: 1,
-        total: 2,
-        hasMore: false,
-      );
+    items: [
+      Message(
+        id: 18,
+        subject: 'Dr Phase3 wants a sample',
+        body:
+            'Spoke to the doctor this morning. They asked for a sample '
+            'pack of the new line on your next round.',
+        isRead: false,
+        fromName: 'Ravi (telecaller)',
+        personName: 'Dr Meera Joshi',
+        sentAt: DateTime(2026, 11, 22, 9, 12),
+      ),
+      Message(
+        id: 17,
+        subject: 'Pharmacy asked about delivery',
+        body: 'Sunrise Medical want to know the next delivery date.',
+        isRead: true,
+        fromName: 'Ravi (telecaller)',
+        sentAt: DateTime(2026, 11, 20, 15, 40),
+      ),
+    ],
+    page: 1,
+    lastPage: 1,
+    total: 2,
+    hasMore: false,
+  );
 }
 
 class _Unread extends UnreadCount {
@@ -272,7 +275,9 @@ Future<void> loadFonts() async {
     for (final name in files) {
       final file = File('${dir.path}/$name');
       if (file.existsSync()) {
-        loader.addFont(Future.value(file.readAsBytesSync().buffer.asByteData()));
+        loader.addFont(
+          Future.value(file.readAsBytesSync().buffer.asByteData()),
+        );
         found = true;
       }
     }
@@ -364,12 +369,12 @@ Future<void> shoot(
 
 /// The common scope: a signed-in rep and one unread message.
 Widget scoped(Widget screen, {List<Object?> extra = const []}) => ProviderScope(
-      overrides: [
-        authControllerProvider.overrideWith(_Auth.new),
-        unreadCountProvider.overrideWith(_Unread.new),
-      ],
-      child: MaterialApp(theme: reviewTheme, home: screen),
-    );
+  overrides: [
+    authControllerProvider.overrideWith(_Auth.new),
+    unreadCountProvider.overrideWith(_Unread.new),
+  ],
+  child: MaterialApp(theme: reviewTheme, home: screen),
+);
 
 void main() {
   testWidgets('login', (t) async {
@@ -394,8 +399,13 @@ void main() {
           authControllerProvider.overrideWith(_Auth.new),
           unreadCountProvider.overrideWith(_Unread.new),
           attendanceControllerProvider.overrideWith(
-            () => _Att(const Attendance(
-                canCheckIn: true, canCheckOut: false, status: 'Absent')),
+            () => _Att(
+              const Attendance(
+                canCheckIn: true,
+                canCheckOut: false,
+                status: 'Absent',
+              ),
+            ),
           ),
         ],
         child: MaterialApp(theme: reviewTheme, home: const HomeScreen()),
@@ -415,14 +425,16 @@ void main() {
           authControllerProvider.overrideWith(_Auth.new),
           unreadCountProvider.overrideWith(_Unread.new),
           attendanceControllerProvider.overrideWith(
-            () => _Att(Attendance(
-              id: 9,
-              canCheckIn: false,
-              canCheckOut: true,
-              status: 'On duty',
-              checkInAt: DateTime(2026, 11, 22, 9, 12),
-              workedMinutes: 215,
-            )),
+            () => _Att(
+              Attendance(
+                id: 9,
+                canCheckIn: false,
+                canCheckOut: true,
+                status: 'On duty',
+                checkInAt: DateTime(2026, 11, 22, 9, 12),
+                workedMinutes: 215,
+              ),
+            ),
           ),
         ],
         child: MaterialApp(theme: reviewTheme, home: const HomeScreen()),

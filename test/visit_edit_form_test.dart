@@ -28,6 +28,7 @@ void main() {
     products: [
       VisitProductLine(
         productId: 1,
+        isCustom: false,
         name: 'Cardiozen 10mg',
         boxQty: 3,
         unitCost: 120.50,
@@ -76,8 +77,9 @@ void main() {
     expect(find.text('Edit visit'), findsOneWidget);
     expect(find.text('Save changes'), findsOneWidget);
     expect(find.text('Product detailing'), findsOneWidget);
-    expect(find.text('10:15'), findsOneWidget);
-    expect(find.text('10:45'), findsOneWidget);
+    // The field shows the 12-hour label, not the wire clock.
+    expect(find.textContaining('10:15'), findsOneWidget);
+    expect(find.textContaining('10:45'), findsOneWidget);
     expect(find.text('Discussed the new cardio line.'), findsOneWidget);
   });
 
@@ -93,7 +95,7 @@ void main() {
 
     // The client is shown, but as a locked fact rather than a picker.
     expect(find.text('Dr Meera Joshi'), findsOneWidget);
-    expect(find.text('Person'), findsNothing);
+    expect(find.text('Clients'), findsNothing);
     expect(find.textContaining('Shopfront'), findsNothing);
     // No GPS banner: an amendment reads no fix, so it has nothing to report
     // and nothing to retry. (The locked-fields note does say the word

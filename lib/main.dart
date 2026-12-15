@@ -1,5 +1,9 @@
 import 'dart:async';
 
+// foundation, not material_ui, only for kIsWeb: material_ui does not
+// re-export it, and nothing in foundation is a TextTheme, so this import
+// does not reopen the package-mixing problem the pubspec warns about.
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -15,7 +19,16 @@ import 'features/auth/state/auth_controller.dart';
 /// back until this has elapsed, so the one splash the user sees is the
 /// native one, and when the app finally paints it is already on login or on
 /// the shell rather than on a screen that then replaces itself.
-const Duration splashHold = Duration(seconds: 5);
+///
+/// Zero on web, and that is not a tweak — it is required. A browser has no
+/// launch window to hold, so the hold would buy nothing and cost five blank
+/// seconds *added to* the engine download the rep is already waiting out.
+/// web/index.html paints the splash there instead and tears it down on
+/// Flutter's `flutter-first-frame` event, so the same "one splash, already
+/// on the right screen" rule holds on all three platforms.
+final Duration splashHold = kIsWeb
+    ? Duration.zero
+    : const Duration(seconds: 5);
 
 Future<void> main() async {
   final startedAt = DateTime.now();

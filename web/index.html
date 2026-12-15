@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <!--
+    Replaced by `flutter build web --base-href`. Leave it alone unless the app
+    is served from a subdirectory; if it is, the value must start AND end with
+    a slash (e.g. --base-href=/mr/).
+  -->
+  <base href="$FLUTTER_BASE_HREF">
+
+  <meta charset="UTF-8">
+  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <meta name="description" content="Prisha Pharma — Medical Representative app.">
+
+  <!--
+    maximum-scale + user-scalable=no: this is an app surface, not a document.
+    Pinch-zoom on a Flutter canvas blurs the whole UI and there is no reflow
+    to gain from it. It also stops iOS auto-zooming into text fields on focus,
+    which otherwise jumps the layout every time a rep taps an input.
+
+    Deliberately NO viewport-fit=cover. Without it, iOS keeps a standalone web
+    app inside the safe area on its own: nothing hides under the notch and the
+    bottom nav never sits beneath the home indicator. With it, the canvas goes
+    edge to edge and Flutter web does not read env(safe-area-inset-*) into
+    MediaQuery, so Scaffold has no insets to respect and the nav bar ends up
+    under the home bar. The bands iOS leaves instead are painted by
+    theme-color below, chosen to match the app's own bars.
+  -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+
+  <!-- The pale teal of AppTheme.primaryLight, so the status-bar band reads as
+       a continuation of the app bar rather than a stripe above it. -->
+  <meta name="theme-color" content="#EDF6F2">
+
+  <!-- Home-screen install. mobile-web-app-capable is the modern spelling;
+       the apple- prefixed twin is still what older iOS reads, so both ship. -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <!-- "default" = dark status-bar glyphs. Correct here: the band is pale.
+       "black-translucent" would put white glyphs over it, unreadable. -->
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <!-- Short: this is the caption under the home-screen icon. -->
+  <meta name="apple-mobile-web-app-title" content="Prisha MR">
+
+  <link rel="apple-touch-icon" href="icons/Icon-512.png">
+  <link rel="icon" type="image/png" href="favicon.png"/>
+
+  <title>Prisha Pharma MR</title>
+  <link rel="manifest" href="manifest.json">
+
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      /* White, because AppTheme's NavigationBar is white: the band iOS leaves
+         for the home indicator then disappears into the bottom nav. */
+      background: #FFFFFF;
+      /* Kills the iOS rubber-band bounce. Without it, dragging past the end of
+         a list peels the canvas away and shows bare page underneath. */
+      overscroll-behavior: none;
+      -webkit-tap-highlight-color: transparent;
+      -webkit-text-size-adjust: 100%;
+    }
+
+    /* The Flutter canvas host. The env() insets are 0 in the configuration
+       above — iOS has already done the insetting — and are kept only so the
+       canvas stays inside the safe area if anyone later adds viewport-fit=cover
+       to the viewport meta. Harmless now, correct then. */
+    #app {
+      position: fixed;
+      top: env(safe-area-inset-top, 0px);
+      bottom: env(safe-area-inset-bottom, 0px);
+      left: env(safe-area-inset-left, 0px);
+      right: env(safe-area-inset-right, 0px);
+      overflow: hidden;
+    }
+
+    /* --- Splash ----------------------------------------------------------
+       The web counterpart of Android's launch_background. It has to exist in
+       plain HTML: on first open the rep is downloading the Flutter engine, and
+       until that lands Dart cannot paint anything at all. Without this the
+       wait is a white screen that looks like a dead link.
+       main.dart sets splashHold to zero on web so this is the only splash. */
+    #splash {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 26px;
+      /* AppTheme.brandGradient. */
+      background: linear-gradient(135deg, #E6F4EF 0%, #F1F8E6 100%);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      /* Fades out rather than cutting, so the handover to the first Flutter
+         frame does not read as a flicker. */
+      transition: opacity .35s ease;
+    }
+
+    #splash.gone { opacity: 0; pointer-events: none; }
+
+    #splash img {
+      width: min(62vw, 260px);
+      height: auto;
+    }
+
+    #splash .bar {
+      width: min(52vw, 210px);
+      height: 3px;
+      border-radius: 3px;
+      background: #D3E6DC;
+      overflow: hidden;
+    }
+
+    /* An indeterminate sweep, not a percentage. The engine download reports no
+       progress we can read, and a fake percentage bar that stalls at 80% is
+       worse than an honest "still working". */
+    #splash .bar i {
+      display: block;
+      width: 40%;
+      height: 100%;
+      border-radius: 3px;
+      /* AppTheme.teal → AppTheme.green. */
+      background: linear-gradient(90deg, #00797C, #6EAE40);
+      animation: sweep 1.15s ease-in-out infinite;
+    }
+
+    @keyframes sweep {
+      0%   { transform: translateX(-100%); }
+      100% { transform: translateX(250%); }
+    }
+
+    #splash .note {
+      font-size: 13px;
+      letter-spacing: .2px;
+      color: #5E7079;
+    }
+
+    /* Respect the OS setting. The sweep is decoration; someone who has asked
+       for less motion still needs to see that something is happening, so the
+       bar stays and only the animation stops. */
+    @media (prefers-reduced-motion: reduce) {
+      #splash .bar i { animation: none; width: 100%; }
+      #splash { transition: none; }
+    }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+
+  <div id="splash">
+    <img src="logo-wide.png" alt="Prisha Pharma" width="900" height="429">
+    <div class="bar"><i></i></div>
+    <div class="note">Loading&hellip;</div>
+  </div>
+
+  <script src="flutter_bootstrap.js" async></script>
+</body>
+</html>

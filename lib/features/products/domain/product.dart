@@ -35,11 +35,54 @@ class Product {
 }
 
 /// One filled-in row, in the shape the API takes.
+///
+/// Two kinds, because a rep meets two kinds of thing:
+///
+/// - [ProductLineInput.catalogue] — something the admin has added, chosen
+///   from the dropdown and priced by the server;
+/// - [ProductLineInput.custom] — a one-off order that is not in the
+///   catalogue yet, where the rep types the name and the amount themselves.
+///   The quantity is optional there and defaults to a single box.
+///
+/// One class and not two, so the form, the repository and the visit all pass
+/// around *a line* without caring which kind it is. [toJson] is the only
+/// place the difference shows.
 class ProductLineInput {
-  const ProductLineInput({required this.productId, required this.boxQty});
+  /// Both kinds funnel through one private constructor, so the fields that
+  /// are null on each are set in exactly one place.
+  const ProductLineInput._({
+    this.productId,
+    this.name,
+    this.amount,
+    required this.boxQty,
+  });
 
-  final int productId;
+  const ProductLineInput.catalogue({
+    required int productId,
+    required int boxQty,
+  }) : this._(productId: productId, boxQty: boxQty);
+
+  const ProductLineInput.custom({
+    required String name,
+    required double amount,
+    int boxQty = 1,
+  }) : this._(name: name, amount: amount, boxQty: boxQty);
+
+  /// The catalogue product, or null on a line the rep typed in.
+  final int? productId;
+
+  /// What the rep called it. Null on a catalogue line — the server already
+  /// knows the product's name, and sending a stale one would fight it.
+  final String? name;
+
+  /// What a box of it costs, on a custom line only.
+  final double? amount;
+
   final int boxQty;
 
-  Map<String, Object?> toJson() => {'product_id': productId, 'box_qty': boxQty};
+  bool get isCustom => productId == null;
+
+  Map<String, Object?> toJson() => isCustom
+      ? {'name': name, 'amount': amount, 'box_qty': boxQty}
+      : {'product_id': productId, 'box_qty': boxQty};
 }

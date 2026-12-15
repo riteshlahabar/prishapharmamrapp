@@ -1,4 +1,3 @@
-import 'package:google_fonts/google_fonts.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The Prisha look: the logo's two colours, applied through Material 3.
@@ -16,10 +15,27 @@ import 'package:material_ui/material_ui.dart';
 class AppTheme {
   AppTheme._();
 
-  /// One poppins style, purely to name — and load — the family. See the
-  /// note on `textTheme` below for why the whole text theme cannot come
-  /// from google_fonts on the pinned toolchain.
-  static final TextStyle _poppins = GoogleFonts.poppins();
+  /// The bundled family, declared under `fonts:` in pubspec.yaml.
+  ///
+  /// This replaced `GoogleFonts.poppins()`. google_fonts resolved the family
+  /// over the network, which on web meant a fetch from fonts.gstatic.com on
+  /// every cold open and the fallback face showing until it arrived. Naming
+  /// the asset family instead costs nothing at runtime and renders the first
+  /// frame already in Poppins.
+  static const String fontFamily = 'Poppins';
+
+  /// A Poppins [TextStyle]. Drop-in for the old `GoogleFonts.poppins(...)`:
+  /// same named arguments, so call sites did not change.
+  static TextStyle _poppins({
+    double? fontSize,
+    FontWeight? fontWeight,
+    Color? color,
+  }) => TextStyle(
+    fontFamily: fontFamily,
+    fontSize: fontSize,
+    fontWeight: fontWeight,
+    color: color,
+  );
 
   // --- Brand ---------------------------------------------------------------
 
@@ -113,13 +129,11 @@ class AppTheme {
     );
 
     return base.copyWith(
-      // google_fonts 8.x still speaks the SDK's Material TextTheme, so
-      // poppinsTextTheme() can neither read nor return material_ui's. Take
-      // the family off one poppins TextStyle instead — calling it is what
-      // registers the font — and apply it to material_ui's own text theme.
+      // The family is an asset now, so it can be named straight onto
+      // material_ui's own text theme. No TextTheme crosses between packages
+      // here, which is what the google_fonts version had to work around.
       textTheme: base.textTheme.apply(
-        fontFamily: _poppins.fontFamily,
-        fontFamilyFallback: _poppins.fontFamilyFallback,
+        fontFamily: fontFamily,
         bodyColor: textPrimary,
         displayColor: textPrimary,
       ),
@@ -131,7 +145,7 @@ class AppTheme {
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
-        titleTextStyle: GoogleFonts.poppins(
+        titleTextStyle: _poppins(
           fontSize: 19,
           fontWeight: FontWeight.w600,
           color: tealDark,
@@ -169,7 +183,7 @@ class AppTheme {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
           ),
-          textStyle: GoogleFonts.poppins(
+          textStyle: _poppins(
             fontSize: 15,
             fontWeight: FontWeight.w600,
           ),
@@ -183,7 +197,7 @@ class AppTheme {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
           ),
-          textStyle: GoogleFonts.poppins(
+          textStyle: _poppins(
             fontSize: 15,
             fontWeight: FontWeight.w600,
           ),
@@ -218,7 +232,7 @@ class AppTheme {
           ),
         ),
         labelTextStyle: WidgetStateProperty.resolveWith(
-          (states) => GoogleFonts.poppins(
+          (states) => _poppins(
             fontSize: 11.5,
             fontWeight: states.contains(WidgetState.selected)
                 ? FontWeight.w600
@@ -230,7 +244,7 @@ class AppTheme {
       chipTheme: ChipThemeData(
         backgroundColor: primaryLight,
         side: BorderSide.none,
-        labelStyle: GoogleFonts.poppins(
+        labelStyle: _poppins(
           fontSize: 12,
           fontWeight: FontWeight.w500,
           color: tealDark,

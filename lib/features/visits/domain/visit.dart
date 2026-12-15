@@ -20,6 +20,7 @@ class Visit {
     this.personCity,
     this.latitude,
     this.longitude,
+    this.locationAddress,
     this.locationFetchedAt,
     this.hasPhoto = false,
     this.photoUrl,
@@ -43,6 +44,15 @@ class Visit {
   final String? personCity;
   final double? latitude;
   final double? longitude;
+
+  /// The street address behind those coordinates, resolved on the server
+  /// from OpenStreetMap and stored with the visit.
+  ///
+  /// Null for a few seconds after a visit is filed — the server answers the
+  /// phone first and looks the address up afterwards — and null for good
+  /// where OSM has nothing mapped. [locationLabel] falls back to the
+  /// coordinates in both cases, so the screen is never blank.
+  final String? locationAddress;
 
   /// When the *device* read the GPS, which is not when the server received
   /// the visit — the panel shows both clocks, and so does the detail sheet.
@@ -96,6 +106,16 @@ class Visit {
   String get coordinatesLabel =>
       isGeotagged ? '$latitude, $longitude' : 'Not captured';
 
+  bool get hasAddress => locationAddress != null && locationAddress!.isNotEmpty;
+
+  /// What the screen prints for "where": the address when the server has
+  /// one, the raw reading when it does not. Never blank — a visit that
+  /// carried a GPS fix did record *something* about where it happened.
+  ///
+  /// The same order of preference as `Visit::locationLabel()` in the panel,
+  /// so the rep and the office read one answer and not two.
+  String get locationLabel => hasAddress ? locationAddress! : coordinatesLabel;
+
   /// What the whole visit was worth, summed from the lines rather than asked
   /// of the server: the figures are already on each line.
   double get productsTotal =>
@@ -124,6 +144,7 @@ class Visit {
       // decimal(10,7) arrives as a string, so parse rather than cast.
       latitude: _toDouble(json['latitude']),
       longitude: _toDouble(json['longitude']),
+      locationAddress: json['location_address'] as String?,
       locationFetchedAt: DateTime.tryParse(
         json['location_fetched_at'] as String? ?? '',
       ),
@@ -135,7 +156,8 @@ class Visit {
       // did not eager load the lines. Absent reads the same as none here.
       products: [
         for (final line in (json['products'] as List?) ?? const [])
-          if (line is Map) VisitProductLine.fromJson(line.cast<String, dynamic>()),
+          if (line is Map)
+            VisitProductLine.fromJson(line.cast<String, dynamic>()),
       ],
     );
   }

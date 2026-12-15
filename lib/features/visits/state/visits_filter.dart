@@ -29,7 +29,6 @@ class VisitsFilter {
   final DateTime? from;
   final DateTime? to;
 
-
   /// Inclusive `yyyy-MM-dd` bounds, or null for "no bound". A `range` with a
   /// half-filled span still filters on the half it has.
   String? get dateFrom => switch (mode) {

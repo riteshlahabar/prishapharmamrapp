@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mr_app/core/api/api_envelope.dart';
 import 'package:mr_app/core/app_theme.dart';
 import 'package:mr_app/core/maps.dart';
+import 'package:mr_app/core/state/paged_list.dart';
 import 'package:mr_app/core/state/providers.dart';
 import 'package:mr_app/features/persons/domain/person.dart';
 import 'package:mr_app/features/persons/state/persons_controller.dart';
@@ -49,15 +50,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
-          myClientsProvider.overrideWith(
-            (ref) async => Paginated<Person>(
-              items: clients,
-              page: 1,
-              lastPage: 1,
-              total: clients.length,
-              hasMore: false,
-            ),
-          ),
+          myClientsProvider.overrideWith(() => _MyClients(clients)),
           mapLauncherProvider.overrideWithValue(_RecordingLauncher(opened)),
         ],
         child: MaterialApp.router(
@@ -132,6 +125,24 @@ void main() {
 }
 
 /// A [MapLauncher] that writes down the query instead of leaving the app.
+/// My Clients as a single, complete page — no server behind it.
+class _MyClients extends MyClients {
+  _MyClients(this.rows);
+
+  final List<Person> rows;
+
+  @override
+  Future<PagedList<Person>> build() async => PagedList.of([
+    Paginated<Person>(
+      items: rows,
+      page: 1,
+      lastPage: 1,
+      total: rows.length,
+      hasMore: false,
+    ),
+  ], keyOf);
+}
+
 class _RecordingLauncher extends MapLauncher {
   const _RecordingLauncher(this.opened);
 

@@ -6,8 +6,10 @@ import '../../../core/app_theme.dart';
 import '../../../core/state/providers.dart';
 import '../../../core/widgets/app_feedback.dart';
 import '../../../core/widgets/brand.dart';
+import '../../../core/widgets/paged_list_view.dart';
 import '../domain/person.dart';
 import '../state/persons_controller.dart';
+import 'client_glyph.dart';
 
 /// My Clients: every client this rep is the assigned MR of.
 ///
@@ -82,13 +84,13 @@ class MyClientsScreen extends ConsumerWidget {
                     );
                   }
 
-                  return ListView.separated(
+                  return PagedListView<Person>(
+                    list: page,
+                    onLoadMore: ref.read(myClientsProvider.notifier).loadMore,
                     padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
-                    itemCount: page.items.length + 1,
                     separatorBuilder: (_, _) => const SizedBox(height: 10),
-                    itemBuilder: (context, index) => index == page.items.length
-                        ? _CountFooter(shown: page.items.length, total: page.total)
-                        : _ClientTile(client: page.items[index]),
+                    itemBuilder: (context, client) =>
+                        _ClientTile(client: client),
                   );
                 },
               ),
@@ -157,19 +159,7 @@ class _ClientTile extends ConsumerWidget {
 
   final Person client;
 
-  /// A colour per kind, so a long list is scannable before it is read. The
-  /// hue is chosen by meaning, never by position in the list.
-  Color get _hue => switch (client.type) {
-    'hospital' => AppTheme.tileBlue,
-    'medical' => AppTheme.tileGreen,
-    _ => AppTheme.tileTeal,
-  };
-
-  IconData get _icon => switch (client.type) {
-    'hospital' => Icons.local_hospital_outlined,
-    'medical' => Icons.storefront_outlined,
-    _ => Icons.person_outline,
-  };
+  Color get _hue => ClientGlyph.hueOf(client);
 
   /// Hands the address to the phone's map app.
   ///
@@ -199,7 +189,7 @@ class _ClientTile extends ConsumerWidget {
           children: [
             Row(
               children: [
-                IconPad(icon: _icon, colour: _hue, size: 38),
+                ClientGlyph(client: client),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(
@@ -320,32 +310,6 @@ class _TileAction extends StatelessWidget {
         foregroundColor: colour,
         backgroundColor: colour.withValues(alpha: 0.10),
         disabledForegroundColor: AppTheme.textSecondary.withValues(alpha: 0.5),
-      ),
-    );
-  }
-}
-
-/// How much of the list is on screen.
-///
-/// The server pages at 20 and this screen shows the first page, like every
-/// other list in the app — so when there is more, say so plainly and point
-/// at the search box rather than leaving the rep to wonder.
-class _CountFooter extends StatelessWidget {
-  const _CountFooter({required this.shown, required this.total});
-
-  final int shown;
-  final int total;
-
-  @override
-  Widget build(BuildContext context) {
-    if (total <= shown) return const SizedBox.shrink();
-
-    return Padding(
-      padding: const EdgeInsets.only(top: 6),
-      child: Text(
-        'Showing $shown of $total. Search to narrow the list.',
-        textAlign: TextAlign.center,
-        style: const TextStyle(color: AppTheme.textSecondary, fontSize: 12),
       ),
     );
   }

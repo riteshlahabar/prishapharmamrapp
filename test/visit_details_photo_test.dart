@@ -65,7 +65,8 @@ void main() {
 
     expect(find.text('Shopfront photo'), findsOneWidget);
     expect(find.byType(VisitPhotoView), findsOneWidget);
-    expect(find.text('Taken 22 Nov 2026, 10:16 — tap to enlarge'), findsOneWidget);
+    // The caption carries the 12-hour clock the rest of the app shows.
+    expect(find.textContaining('Taken 22 Nov 2026, 10:16'), findsOneWidget);
     expect(find.text('Captured'), findsOneWidget);
   });
 

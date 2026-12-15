@@ -21,9 +21,7 @@ void main() {
 
     return tester.pumpWidget(
       ProviderScope(
-        overrides: [
-          productsProvider.overrideWith((ref) async => products),
-        ],
+        overrides: [productsProvider.overrideWith((ref) async => products)],
         child: MaterialApp(
           theme: AppTheme.light,
           home: Scaffold(
@@ -45,17 +43,19 @@ void main() {
     expect(reported, isEmpty);
   });
 
-  testWidgets('+ adds a row, and a row reports nothing until a product is picked',
-      (tester) async {
-    await pump(tester);
-    await tester.pumpAndSettle();
+  testWidgets(
+    '+ adds a row, and a row reports nothing until a product is picked',
+    (tester) async {
+      await pump(tester);
+      await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Add product'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.text('Add product'));
+      await tester.pumpAndSettle();
 
-    expect(find.text('Boxes'), findsOneWidget);
-    expect(reported, isEmpty);
-  });
+      expect(find.text('Boxes *'), findsOneWidget);
+      expect(reported, isEmpty);
+    },
+  );
 
   testWidgets('picking a product reports one line of one box', (tester) async {
     await pump(tester);
@@ -130,11 +130,24 @@ void main() {
     expect(find.text('Add product'), findsOneWidget);
   });
 
-  testWidgets('an empty catalogue says so and offers no +', (tester) async {
+  /// An empty catalogue is not a dead end any more: a rep can still record
+  /// a one-off order, so the custom route stays open while **Add product**
+  /// has nothing to offer.
+  testWidgets('an empty catalogue points at the custom row', (tester) async {
     await pump(tester, products: const []);
     await tester.pumpAndSettle();
 
-    expect(find.text('No products in the catalogue yet.'), findsOneWidget);
-    expect(find.text('Add product'), findsNothing);
+    expect(
+      find.text(
+        'No products in the catalogue yet — add a custom item instead.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Add custom item'), findsOneWidget);
+
+    final addProduct = tester.widget<TextButton>(
+      find.widgetWithText(TextButton, 'Add product'),
+    );
+    expect(addProduct.onPressed, isNull);
   });
 }

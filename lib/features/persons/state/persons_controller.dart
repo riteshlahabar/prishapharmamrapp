@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/api_envelope.dart';
+import '../../../core/state/paged_list.dart';
 import '../../../core/state/providers.dart';
 import '../domain/assignee.dart';
 import '../domain/client_type.dart';
@@ -9,16 +10,32 @@ import '../domain/person.dart';
 /// The rep's assigned persons in their territory, for the visit form's
 /// picker.
 ///
-/// Keyed by the search box so each query is its own cached request; passing
-/// an empty string gives the first page unfiltered.
-final personsSearchProvider = FutureProvider.family<List<Person>, String>((
-  ref,
-  query,
-) async {
-  final page = await ref.watch(personsRepositoryProvider).list(search: query);
+/// Keyed by the search box so each query is its own cached list; passing an
+/// empty string gives the whole list unfiltered, paged in as the rep scrolls.
+class PersonsSearch extends PagedNotifier<Person> {
+  PersonsSearch(this.query);
 
-  return page.items;
-});
+  final String query;
+
+  @override
+  Future<PagedList<Person>> build() {
+    ref.watch(personsRepositoryProvider);
+
+    return loadFirst();
+  }
+
+  @override
+  Future<Paginated<Person>> fetchPage(int page) =>
+      ref.read(personsRepositoryProvider).list(page: page, search: query);
+
+  @override
+  Object keyOf(Person item) => item.id;
+}
+
+final personsSearchProvider =
+    AsyncNotifierProvider.family<PersonsSearch, PagedList<Person>, String>(
+      PersonsSearch.new,
+    );
 
 /// What the rep is searching My Clients for. Empty means the whole list.
 class MyClientsSearch extends Notifier<String> {
@@ -33,15 +50,31 @@ final myClientsSearchProvider = NotifierProvider<MyClientsSearch, String>(
 );
 
 /// My Clients: the clients this rep is the assigned MR of, re-fetched
-/// whenever the search changes.
+/// whenever the search changes and paged in as the rep scrolls.
 ///
 /// A different question from [personsSearchProvider], which is the visit
-/// form's territory-scoped picker — see `PersonsRepository.mine`.
-final myClientsProvider = FutureProvider<Paginated<Person>>((ref) {
-  final search = ref.watch(myClientsSearchProvider);
+/// form's picker — see `PersonsRepository.mine`.
+class MyClients extends PagedNotifier<Person> {
+  @override
+  Future<PagedList<Person>> build() {
+    ref.watch(myClientsSearchProvider);
+    ref.watch(personsRepositoryProvider);
 
-  return ref.watch(personsRepositoryProvider).mine(search: search);
-});
+    return loadFirst();
+  }
+
+  @override
+  Future<Paginated<Person>> fetchPage(int page) => ref
+      .read(personsRepositoryProvider)
+      .mine(page: page, search: ref.read(myClientsSearchProvider));
+
+  @override
+  Object keyOf(Person item) => item.id;
+}
+
+final myClientsProvider = AsyncNotifierProvider<MyClients, PagedList<Person>>(
+  MyClients.new,
+);
 
 /// The kinds of client the Add Client form may offer. Loaded from the
 /// panel's master rather than hard-coded, and cached for the session: the

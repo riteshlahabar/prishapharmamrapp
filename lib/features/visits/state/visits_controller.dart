@@ -24,11 +24,9 @@ class VisitsController extends AsyncNotifier<Paginated<Visit>> {
     state = await AsyncValue.guard(() => _fetch(filter));
   }
 
-  Future<Paginated<Visit>> _fetch(VisitsFilter filter) =>
-      ref.read(visitsRepositoryProvider).history(
-        dateFrom: filter.dateFrom,
-        dateTo: filter.dateTo,
-      );
+  Future<Paginated<Visit>> _fetch(VisitsFilter filter) => ref
+      .read(visitsRepositoryProvider)
+      .history(dateFrom: filter.dateFrom, dateTo: filter.dateTo);
 }
 
 final visitsControllerProvider =

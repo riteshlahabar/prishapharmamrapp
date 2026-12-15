@@ -5,7 +5,8 @@ import '../../../core/app_theme.dart';
 import '../../../core/app_time.dart';
 import '../../../core/widgets/brand.dart';
 import '../domain/visit.dart';
-import 'visit_photo_view.dart';
+import 'visit_detail_rows.dart';
+import 'visit_photo_card.dart';
 
 /// Everything on one filed visit — the same facts, in the same order, as the
 /// panel's visit page (`visits::show`), so an MR and the office are reading
@@ -17,7 +18,11 @@ import 'visit_photo_view.dart';
 ///
 /// The shopfront photo is fetched, not just reported: the file is still on
 /// the server's private disk, but the app asks for it on a token-scoped
-/// route — see [VisitPhotoView].
+/// route — see [VisitPhotoCard].
+///
+/// There is no delete here, and none in the panel either (retired
+/// 2026-12-01): a filed visit is the record of where a rep stood on a day.
+/// The rep amends their own entry with the pencil above; nobody removes one.
 class VisitDetailsScreen extends StatefulWidget {
   const VisitDetailsScreen({required this.visit, super.key});
 
@@ -28,7 +33,6 @@ class VisitDetailsScreen extends StatefulWidget {
 }
 
 class _VisitDetailsScreenState extends State<VisitDetailsScreen> {
-
   Visit get _visit => widget.visit;
 
   /// Opens the amendment form. This screen holds one visit, handed to it with
@@ -63,49 +67,31 @@ class _VisitDetailsScreenState extends State<VisitDetailsScreen> {
         children: [
           _header(),
           const SizedBox(height: 12),
-          _Section(
+          VisitSection(
             title: 'The visit',
             rows: [
-              _Row('Client', _visit.personName ?? '—'),
-              _Row('Client type', _visit.personTypeLabel ?? '—'),
-              _Row('Mobile', _visit.personMobile ?? '—'),
-              _Row('City', _visit.personCity ?? '—'),
-              _Row('Purpose', _visit.purposeLabel.isEmpty ? '—' : _visit.purposeLabel),
-              _Row(
+              VisitRow('Client', _visit.personName ?? '—'),
+              VisitRow('Client type', _visit.personTypeLabel ?? '—'),
+              VisitRow('Mobile', _visit.personMobile ?? '—'),
+              VisitRow('City', _visit.personCity ?? '—'),
+              VisitRow(
+                'Purpose',
+                _visit.purposeLabel.isEmpty ? '—' : _visit.purposeLabel,
+              ),
+              VisitRow(
                 'Visit date',
                 _visit.visitDate == null
                     ? '—'
                     : AppTime.pickedDate(_visit.visitDate!),
               ),
-              _Row('Stated times', _visit.timeLabel),
-              _Row('Duration', _visit.durationLabel),
+              VisitRow('Stated times', _visit.timeLabel),
+              VisitRow('Duration', _visit.durationLabel),
             ],
           ),
           const SizedBox(height: 12),
-          _Section(
-            title: 'Evidence',
-            // Why the office cares about these four, in one line each.
-            subtitle: 'What the device recorded, and when',
-            rows: [
-              _Row('Location', _visit.coordinatesLabel),
-              _Row(
-                'Location read at',
-                _visit.locationFetchedAt == null
-                    ? '—'
-                    : AppTime.stamp(_visit.locationFetchedAt!),
-              ),
-              // No photo row: the picture has its own card below, which
-              // already carries the shutter time and says when there is none.
-              _Row(
-                'Received by server',
-                _visit.recordedAt == null
-                    ? '—'
-                    : AppTime.stamp(_visit.recordedAt!),
-              ),
-            ],
-          ),
+          _evidence(),
           const SizedBox(height: 12),
-          _photo(),
+          VisitPhotoCard(visit: _visit),
           const SizedBox(height: 12),
           _notes(),
           const SizedBox(height: 12),
@@ -113,6 +99,46 @@ class _VisitDetailsScreenState extends State<VisitDetailsScreen> {
         ],
       ),
     );
+  }
+
+  /// What the device recorded about where and when.
+  ///
+  /// The address leads and the coordinates sit under it: the rep recognises
+  /// a road name, not a pair of decimals, and the numbers are still there
+  /// because they are what was actually captured. The server resolves the
+  /// address from OpenStreetMap once, just after the visit is saved — so a
+  /// visit opened within a second or two of filing may still show only the
+  /// coordinates, and a pull-to-refresh on the list brings the address in.
+  Widget _evidence() {
+    return VisitSection(
+      title: 'Evidence',
+      subtitle: 'What the device recorded, and when',
+      rows: [
+        VisitRow('Address', _addressLabel(), emphasis: true),
+        VisitRow('Coordinates', _visit.coordinatesLabel),
+        VisitRow(
+          'Location read at',
+          _visit.locationFetchedAt == null
+              ? '—'
+              : AppTime.stamp(_visit.locationFetchedAt!),
+        ),
+        // No photo row: the picture has its own card below, which already
+        // carries the shutter time and says when there is none.
+        VisitRow(
+          'Received by server',
+          _visit.recordedAt == null ? '—' : AppTime.stamp(_visit.recordedAt!),
+        ),
+      ],
+    );
+  }
+
+  /// Three different answers, and they are not the same thing: the address,
+  /// "we looked and there is nothing mapped there", and "this visit carried
+  /// no location at all".
+  String _addressLabel() {
+    if (_visit.hasAddress) return _visit.locationAddress!;
+
+    return _visit.isGeotagged ? 'Looking up the address…' : 'Not captured';
   }
 
   /// Who, what for, and whether the punch carried coordinates — the three
@@ -157,71 +183,6 @@ class _VisitDetailsScreenState extends State<VisitDetailsScreen> {
             ),
           ],
         ),
-      ),
-    );
-  }
-
-  /// The shopfront photo, when one was filed. Tapping it opens the picture
-  /// full size, which is the same affordance the panel's visit page gives.
-  ///
-  /// A visit with no photo still gets the card, saying so: on a visit the
-  /// office is querying, "the app did not send one" is an answer, and an
-  /// absent card would read as the screen having forgotten to ask.
-  Widget _photo() {
-    final url = _visit.photoUrl;
-    final takenAt = _visit.photoTakenAt;
-    final takenAtLabel = takenAt == null ? null : AppTime.stamp(takenAt);
-
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 14, 14, 10),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Shopfront photo',
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                      Text(
-                        switch ((url, takenAtLabel)) {
-                          (null, _) =>
-                            'The app did not send one with this visit.',
-                          (_, final String at) => 'Taken $at — tap to enlarge',
-                          _ => 'Tap to enlarge',
-                        },
-                        style: const TextStyle(
-                          color: AppTheme.textSecondary,
-                          fontSize: 11.5,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                if (url != null)
-                  StatusChip(label: 'Captured', colour: AppTheme.success),
-              ],
-            ),
-          ),
-          if (url != null)
-            InkWell(
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => VisitPhotoScreen(
-                    url: url,
-                    takenAtLabel: takenAtLabel,
-                  ),
-                ),
-              ),
-              child: VisitPhotoView(url: url),
-            ),
-        ],
       ),
     );
   }
@@ -300,12 +261,27 @@ class _VisitDetailsScreenState extends State<VisitDetailsScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
-                              line.name,
-                              style: const TextStyle(
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w500,
-                              ),
+                            Row(
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    line.name,
+                                    style: const TextStyle(
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ),
+                                // So a one-off order is not mistaken for
+                                // something out of the catalogue.
+                                if (line.isCustom) ...[
+                                  const SizedBox(width: 6),
+                                  const StatusChip(
+                                    label: 'Custom',
+                                    colour: AppTheme.tileBlue,
+                                  ),
+                                ],
+                              ],
                             ),
                             Text(
                               '${line.boxQty} × ${line.unitCostLabel}',
@@ -329,72 +305,6 @@ class _VisitDetailsScreenState extends State<VisitDetailsScreen> {
                 ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-/// One titled card of label-and-value rows, as the panel's detail table does
-/// it — the label in a fixed column so a long value wraps under itself and
-/// not around the label.
-class _Section extends StatelessWidget {
-  const _Section({required this.title, required this.rows, this.subtitle});
-
-  final String title;
-  final String? subtitle;
-  final List<_Row> rows;
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(title, style: Theme.of(context).textTheme.titleMedium),
-            if (subtitle != null)
-              Text(
-                subtitle!,
-                style: const TextStyle(
-                  color: AppTheme.textSecondary,
-                  fontSize: 11.5,
-                ),
-              ),
-            const SizedBox(height: 4),
-            for (final row in rows) row,
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _Row extends StatelessWidget {
-  const _Row(this.label, this.value);
-
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 10),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 118,
-            child: Text(
-              label,
-              style: const TextStyle(
-                color: AppTheme.textSecondary,
-                fontSize: 12.5,
-              ),
-            ),
-          ),
-          Expanded(child: Text(value, style: const TextStyle(fontSize: 13.5))),
-        ],
       ),
     );
   }
