@@ -6,6 +6,7 @@ import '../../../core/app_theme.dart';
 import '../../../core/app_time.dart';
 import '../../../core/widgets/app_feedback.dart';
 import '../../../core/widgets/brand.dart';
+import '../../../core/widgets/paged_list_view.dart';
 import '../domain/visit.dart';
 import '../state/visits_controller.dart';
 import '../state/visits_filter.dart';
@@ -74,12 +75,14 @@ class VisitsScreen extends ConsumerWidget {
                     );
                   }
 
-                  return ListView.separated(
+                  return PagedListView<Visit>(
+                    list: page,
+                    onLoadMore: ref
+                        .read(visitsControllerProvider.notifier)
+                        .loadMore,
                     padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
-                    itemCount: page.items.length,
                     separatorBuilder: (_, _) => const SizedBox(height: 10),
-                    itemBuilder: (context, index) =>
-                        _VisitTile(visit: page.items[index]),
+                    itemBuilder: (context, visit) => _VisitTile(visit: visit),
                   );
                 },
               ),

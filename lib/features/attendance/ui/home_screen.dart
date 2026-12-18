@@ -62,7 +62,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           children: [
             BrandHeader(
               title: 'Hello, ${user?.firstName ?? 'there'}',
-              subtitle: user?.regionLabel ?? 'Prisha Pharma field team',
+              subtitle: 'Prisha Pharma field team',
               trailing: Container(
                 width: 46,
                 height: 46,

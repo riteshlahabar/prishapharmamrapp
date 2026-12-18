@@ -40,6 +40,16 @@ dependencies:
   shared_preferences: ^2.5.6
   intl: ^0.20.2
 
+  # The rep's whole client list, kept on the phone in SQLite so it opens at
+  # once and without a signal (lib/core/database). drift is the typed layer
+  # over SQLite; drift_flutter finds the file and opens it off the UI thread.
+  #
+  # On web the same two packages need web/sqlite3.wasm and
+  # web/drift_worker.js. Both belong to the locked sqlite3 and drift
+  # versions: replace them together whenever either package moves.
+  drift: ^2.36.0
+  drift_flutter: ^0.3.1
+
   # Attendance punches and visits are geo-stamped; the server stores the
   # coordinates the device reads.
   geolocator: ^14.1.2
@@ -59,6 +69,11 @@ dev_dependencies:
     sdk: flutter
 
   flutter_lints: ^6.0.0
+
+  # Writes lib/core/database/app_database.g.dart, which is committed:
+  #   dart run build_runner build
+  drift_dev: ^2.36.0
+  build_runner: ^2.15.1
 
 flutter:
   uses-material-design: true

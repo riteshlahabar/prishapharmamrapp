@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mr_app/core/api/api_envelope.dart';
 import 'package:mr_app/core/app_theme.dart';
+import 'package:mr_app/core/dialer.dart';
 import 'package:mr_app/core/maps.dart';
 import 'package:mr_app/core/state/paged_list.dart';
 import 'package:mr_app/core/state/providers.dart';
@@ -40,8 +41,12 @@ void main() {
   /// Records what the screen asked the phone to open instead of leaving.
   late List<String> opened;
 
+  /// The same for the dialler.
+  late List<String?> dialled;
+
   Future<void> pump(WidgetTester tester, List<Person> clients) async {
     opened = [];
+    dialled = [];
 
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 3;
@@ -52,6 +57,7 @@ void main() {
         overrides: [
           myClientsProvider.overrideWith(() => _MyClients(clients)),
           mapLauncherProvider.overrideWithValue(_RecordingLauncher(opened)),
+          dialerProvider.overrideWithValue(_RecordingDialer(dialled)),
         ],
         child: MaterialApp.router(
           theme: AppTheme.light,
@@ -122,6 +128,72 @@ void main() {
 
     expect(find.text('edit screen'), findsOneWidget);
   });
+
+  testWidgets('several numbers: pick one, and that one is dialled', (
+    tester,
+  ) async {
+    await pump(tester, [
+      const Person(
+        id: 9,
+        name: 'Dr Asha Rao',
+        type: 'doctor',
+        typeLabel: 'Doctor',
+        mobile: '9000000001',
+        otherMobiles: ['9000000002', '9000000003', '9000000004', '9000000005'],
+      ),
+    ]);
+
+    await tester.tap(find.byTooltip('Call'));
+    await tester.pumpAndSettle();
+
+    final tiles = tester.widgetList<ListTile>(find.byType(ListTile));
+    expect(
+      [for (final tile in tiles) (tile.title! as Text).data],
+      [for (var i = 1; i <= 5; i++) '900000000$i'],
+    );
+    expect((tiles.first.subtitle! as Text).data, 'Main number');
+    expect(dialled, isEmpty);
+
+    await tester.tap(find.widgetWithText(ListTile, '9000000003'));
+    await tester.pumpAndSettle();
+
+    expect(dialled, ['9000000003']);
+  });
+
+  testWidgets('one number is dialled straight away', (tester) async {
+    await pump(tester, [withAddress]);
+
+    await tester.tap(find.byTooltip('Call'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(BottomSheet), findsNothing);
+    expect(dialled, ['9876543210']);
+  });
+
+  testWidgets('a client with no number has a dead call button', (tester) async {
+    await pump(tester, [
+      const Person(id: 9, name: 'Dr None', type: 'doctor', typeLabel: 'Doctor'),
+    ]);
+
+    expect(find.byTooltip('Call'), findsNothing);
+    await tester.tap(find.byTooltip('No number'), warnIfMissed: false);
+    await tester.pumpAndSettle();
+
+    expect(dialled, isEmpty);
+  });
+}
+
+class _RecordingDialer extends Dialer {
+  const _RecordingDialer(this.dialled);
+
+  final List<String?> dialled;
+
+  @override
+  Future<bool> call(String? number) async {
+    dialled.add(number);
+
+    return true;
+  }
 }
 
 /// A [MapLauncher] that writes down the query instead of leaving the app.

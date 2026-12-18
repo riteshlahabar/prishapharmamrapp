@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/api_envelope.dart';
 import '../../../core/constants.dart';
+import '../../../core/state/paged_list.dart';
 import '../../../core/state/providers.dart';
 import '../domain/message.dart';
 
@@ -42,18 +43,21 @@ class UnreadCount extends AsyncNotifier<int> {
 final unreadCountProvider =
     AsyncNotifierProvider<UnreadCount, int>(UnreadCount.new);
 
-/// The inbox list itself.
-class InboxController extends AsyncNotifier<Paginated<Message>> {
+/// The inbox list itself, paged in as the rep scrolls.
+class InboxController extends PagedNotifier<Message> {
   @override
-  Future<Paginated<Message>> build() =>
-      ref.watch(messagesRepositoryProvider).inbox();
+  Future<PagedList<Message>> build() {
+    ref.watch(messagesRepositoryProvider);
 
-  Future<void> reload() async {
-    state = const AsyncValue.loading();
-    state = await AsyncValue.guard(
-      () => ref.read(messagesRepositoryProvider).inbox(),
-    );
+    return loadFirst();
   }
+
+  @override
+  Future<Paginated<Message>> fetchPage(int page) =>
+      ref.read(messagesRepositoryProvider).inbox(page: page);
+
+  @override
+  Object keyOf(Message item) => item.id;
 
   Future<void> markRead(int id) async {
     await ref.read(messagesRepositoryProvider).markRead(id);
@@ -78,6 +82,6 @@ class InboxController extends AsyncNotifier<Paginated<Message>> {
 }
 
 final inboxControllerProvider =
-    AsyncNotifierProvider<InboxController, Paginated<Message>>(
+    AsyncNotifierProvider<InboxController, PagedList<Message>>(
   InboxController.new,
 );

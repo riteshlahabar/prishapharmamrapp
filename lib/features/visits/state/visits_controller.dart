@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/api_envelope.dart';
+import '../../../core/state/paged_list.dart';
 import '../../../core/state/providers.dart';
 import '../domain/visit.dart';
 import 'visits_filter.dart';
@@ -8,28 +9,32 @@ import 'visits_filter.dart';
 /// This rep's own visit history. Scoped server-side to the token, so the only
 /// thing to filter by here is the date window — which is read, not held:
 /// [visitsFilterProvider] is watched, so picking "Today" rebuilds this and
-/// the list reloads by itself.
-class VisitsController extends AsyncNotifier<Paginated<Visit>> {
+/// the list reloads by itself. Paged in as the rep scrolls.
+class VisitsController extends PagedNotifier<Visit> {
   @override
-  Future<Paginated<Visit>> build() {
-    // Watched here and only here — `ref.watch` is a build-time call. A
-    // manual reload reads the window instead.
-    return _fetch(ref.watch(visitsFilterProvider));
+  Future<PagedList<Visit>> build() {
+    // Watched here and only here — `ref.watch` is a build-time call. A page
+    // fetched later reads the window instead.
+    ref.watch(visitsFilterProvider);
+    ref.watch(visitsRepositoryProvider);
+
+    return loadFirst();
   }
 
-  Future<void> reload() async {
+  @override
+  Future<Paginated<Visit>> fetchPage(int page) {
     final filter = ref.read(visitsFilterProvider);
 
-    state = const AsyncValue.loading();
-    state = await AsyncValue.guard(() => _fetch(filter));
+    return ref
+        .read(visitsRepositoryProvider)
+        .history(page: page, dateFrom: filter.dateFrom, dateTo: filter.dateTo);
   }
 
-  Future<Paginated<Visit>> _fetch(VisitsFilter filter) => ref
-      .read(visitsRepositoryProvider)
-      .history(dateFrom: filter.dateFrom, dateTo: filter.dateTo);
+  @override
+  Object keyOf(Visit item) => item.id;
 }
 
 final visitsControllerProvider =
-    AsyncNotifierProvider<VisitsController, Paginated<Visit>>(
+    AsyncNotifierProvider<VisitsController, PagedList<Visit>>(
       VisitsController.new,
     );

@@ -1,40 +1,39 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/api/api_envelope.dart';
 import '../../../core/state/paged_list.dart';
 import '../../../core/state/providers.dart';
 import '../domain/assignee.dart';
 import '../domain/client_type.dart';
 import '../domain/person.dart';
+import 'client_sync_controller.dart';
+import 'local_client_list.dart';
 
-/// The rep's assigned persons in their territory, for the visit form's
-/// picker.
+/// The rep's clients for the visit form's picker, one list per query; an
+/// empty string gives them all.
 ///
-/// Keyed by the search box so each query is its own cached list; passing an
-/// empty string gives the whole list unfiltered, paged in as the rep scrolls.
-class PersonsSearch extends PagedNotifier<Person> {
+/// The same stored copy as [myClientsProvider]. The server answers the same
+/// rows with and without `?mine=1` (PersonController::index), so one copy
+/// serves both.
+class PersonsSearch extends LocalClientList {
   PersonsSearch(this.query);
 
   final String query;
 
   @override
-  Future<PagedList<Person>> build() {
-    ref.watch(personsRepositoryProvider);
-
-    return loadFirst();
-  }
+  String get search => query;
 
   @override
-  Future<Paginated<Person>> fetchPage(int page) =>
-      ref.read(personsRepositoryProvider).list(page: page, search: query);
-
-  @override
-  Object keyOf(Person item) => item.id;
+  Future<PagedList<Person>> build() => openList();
 }
 
 final personsSearchProvider =
     AsyncNotifierProvider.family<PersonsSearch, PagedList<Person>, String>(
       PersonsSearch.new,
+      // Every open list follows the stored copy, so one is kept only while
+      // the picker is showing that query.
+      isAutoDispose: true,
+      // The background check already tries again: show a failure at once.
+      retry: (_, _) => null,
     );
 
 /// What the rep is searching My Clients for. Empty means the whole list.
@@ -49,31 +48,23 @@ final myClientsSearchProvider = NotifierProvider<MyClientsSearch, String>(
   MyClientsSearch.new,
 );
 
-/// My Clients: the clients this rep is the assigned MR of, re-fetched
-/// whenever the search changes and paged in as the rep scrolls.
-///
-/// A different question from [personsSearchProvider], which is the visit
-/// form's picker — see `PersonsRepository.mine`.
-class MyClients extends PagedNotifier<Person> {
+/// My Clients: the clients this rep is the assigned MR of, all of them,
+/// from the copy on this phone.
+class MyClients extends LocalClientList {
+  @override
+  String get search => ref.read(myClientsSearchProvider);
+
   @override
   Future<PagedList<Person>> build() {
-    ref.watch(myClientsSearchProvider);
-    ref.watch(personsRepositoryProvider);
+    ref.listen(myClientsSearchProvider, (_, _) => searchChanged());
 
-    return loadFirst();
+    return openList();
   }
-
-  @override
-  Future<Paginated<Person>> fetchPage(int page) => ref
-      .read(personsRepositoryProvider)
-      .mine(page: page, search: ref.read(myClientsSearchProvider));
-
-  @override
-  Object keyOf(Person item) => item.id;
 }
 
 final myClientsProvider = AsyncNotifierProvider<MyClients, PagedList<Person>>(
   MyClients.new,
+  retry: (_, _) => null,
 );
 
 /// The kinds of client the Add Client form may offer. Loaded from the
@@ -88,10 +79,14 @@ final telecallersProvider = FutureProvider<List<Assignee>>(
   (ref) => ref.watch(personsRepositoryProvider).telecallers(),
 );
 
-/// Everything a new client makes stale, in one place so neither the form nor
-/// a future caller has to remember the list: My Clients gains a row, and the
-/// visit form's picker can reach the client immediately.
+/// Fetches what a saved client changed. My Clients and the visit form's
+/// picker read the one stored copy and follow it, so a single sync refreshes
+/// both.
+///
+/// The running app always has a syncer by the time a form can be saved; a
+/// form shown on its own has no list to refresh.
 void invalidateClientLists(WidgetRef ref) {
-  ref.invalidate(myClientsProvider);
-  ref.invalidate(personsSearchProvider);
+  if (!ref.read(clientSyncerProvider.exists)) return;
+
+  ref.read(clientSyncerProvider)?.request().ignore();
 }

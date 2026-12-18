@@ -8,7 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:mr_app/core/api/api_envelope.dart';
+import 'package:mr_app/core/state/paged_list.dart';
 import 'package:mr_app/core/api/token_store.dart';
 import 'package:mr_app/core/app_theme.dart';
 import 'package:mr_app/core/state/providers.dart';
@@ -53,7 +53,7 @@ class _Auth extends AuthController {
 
 class _Visits extends VisitsController {
   @override
-  Future<Paginated<Visit>> build() async => Paginated(
+  Future<PagedList<Visit>> build() async => PagedList(
     items: [
       Visit(
         id: 3,
@@ -78,7 +78,6 @@ class _Visits extends VisitsController {
       ),
     ],
     page: 1,
-    lastPage: 1,
     total: 2,
     hasMore: false,
   );
@@ -220,7 +219,7 @@ final _detailedVisit = Visit(
 
 class _Inbox extends InboxController {
   @override
-  Future<Paginated<Message>> build() async => Paginated(
+  Future<PagedList<Message>> build() async => PagedList(
     items: [
       Message(
         id: 18,
@@ -243,7 +242,6 @@ class _Inbox extends InboxController {
       ),
     ],
     page: 1,
-    lastPage: 1,
     total: 2,
     hasMore: false,
   );

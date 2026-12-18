@@ -55,7 +55,7 @@ void main() {
 
     // The header greets by first name; the full name lives on Profile.
     expect(find.text('Hello, Asha'), findsOneWidget);
-    expect(find.text('Pune West'), findsOneWidget);
+    expect(find.text('Prisha Pharma field team'), findsOneWidget);
     expect(find.text('Check in'), findsWidgets);
     // The check-out button must not exist yet: the server said so, and the
     // screen does not second-guess it.

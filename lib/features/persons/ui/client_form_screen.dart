@@ -9,6 +9,7 @@ import '../domain/assignee.dart';
 import '../domain/client_type.dart';
 import '../domain/person.dart';
 import '../state/persons_controller.dart';
+import 'mobile_numbers_field.dart';
 
 /// Add Client — or correct one, when [client] is given.
 ///
@@ -41,7 +42,8 @@ class ClientFormScreen extends ConsumerStatefulWidget {
 class _ClientFormScreenState extends ConsumerState<ClientFormScreen> {
   final _formKey = GlobalKey<FormState>();
   final _name = TextEditingController();
-  final _mobile = TextEditingController();
+  late final MobileNumbersController _mobiles;
+  final _mobilesKey = GlobalKey();
   final _email = TextEditingController();
   final _city = TextEditingController();
   final _address = TextEditingController();
@@ -70,11 +72,15 @@ class _ClientFormScreenState extends ConsumerState<ClientFormScreen> {
 
     final client = _editing;
 
+    _mobiles = MobileNumbersController(
+      primary: client?.mobile,
+      others: client?.otherMobiles ?? const [],
+    );
+
     if (client != null) {
       // An edit opens on what is on file, so the rep changes one thing and
       // leaves the rest alone.
       _name.text = client.name;
-      _mobile.text = client.mobile ?? '';
       _email.text = client.email ?? '';
       _city.text = client.city ?? '';
       _address.text = client.address ?? '';
@@ -87,7 +93,7 @@ class _ClientFormScreenState extends ConsumerState<ClientFormScreen> {
   @override
   void dispose() {
     _name.dispose();
-    _mobile.dispose();
+    _mobiles.dispose();
     _email.dispose();
     _city.dispose();
     _address.dispose();
@@ -107,13 +113,29 @@ class _ClientFormScreenState extends ConsumerState<ClientFormScreen> {
     return match?.hasSpecialization ?? _specialization.text.isNotEmpty;
   }
 
+  /// Brings a field that needs attention back on screen.
+  void _reveal(BuildContext? field) {
+    if (field == null) return;
+    Scrollable.ensureVisible(
+      field,
+      alignment: 0.1,
+      duration: const Duration(milliseconds: 250),
+    );
+  }
+
   Future<void> _save() async {
-    if (!(_formKey.currentState?.validate() ?? false)) return;
+    final invalid = _formKey.currentState?.validateGranularly() ?? const {};
+
+    if (invalid.isNotEmpty) {
+      _reveal(invalid.first.context);
+      return;
+    }
 
     setState(() {
       _busy = true;
       _serverErrors = const {};
     });
+    _mobiles.errors = const {};
 
     final keepsSpecialization = _hasSpecialization(
       ref.read(clientTypesProvider).value,
@@ -127,7 +149,8 @@ class _ClientFormScreenState extends ConsumerState<ClientFormScreen> {
         await repository.create(
           name: _name.text,
           type: _typeSlug!,
-          mobile: _mobile.text,
+          mobile: _mobiles.primary.text,
+          otherMobiles: _mobiles.changedOthers,
           telecallerId: _telecallerId,
           email: _email.text,
           city: _city.text,
@@ -141,7 +164,8 @@ class _ClientFormScreenState extends ConsumerState<ClientFormScreen> {
           id: client.id,
           name: _name.text,
           type: _typeSlug!,
-          mobile: _mobile.text,
+          mobile: _mobiles.primary.text,
+          otherMobiles: _mobiles.changedOthers,
           telecallerId: _telecallerId,
           email: _email.text,
           city: _city.text,
@@ -157,8 +181,12 @@ class _ClientFormScreenState extends ConsumerState<ClientFormScreen> {
         Navigator.of(context).pop();
       }
     } on ApiFailure catch (failure) {
-      setState(() => _serverErrors = failure.fieldErrors);
-      if (mounted) showNotice(context, failure.message, isError: true);
+      if (mounted) {
+        setState(() => _serverErrors = failure.fieldErrors);
+        _mobiles.errors = failure.fieldErrors;
+        if (_mobiles.hasErrors) _reveal(_mobilesKey.currentContext);
+        showNotice(context, failure.message, isError: true);
+      }
     } on Object catch (error) {
       if (mounted) showNotice(context, describeError(error), isError: true);
     } finally {
@@ -216,7 +244,10 @@ class _ClientFormScreenState extends ConsumerState<ClientFormScreen> {
                     for (final type in list)
                       DropdownMenuItem(
                         value: type.slug,
-                        child: Text(type.label, overflow: TextOverflow.ellipsis),
+                        child: Text(
+                          type.label,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
                   ],
                   onChanged: (value) => setState(() => _typeSlug = value),
@@ -226,20 +257,7 @@ class _ClientFormScreenState extends ConsumerState<ClientFormScreen> {
                 ),
               ),
               const SizedBox(height: 14),
-              TextFormField(
-                controller: _mobile,
-                keyboardType: TextInputType.phone,
-                decoration: InputDecoration(
-                  labelText: 'Mobile',
-                  prefixIcon: const Icon(Icons.phone_outlined),
-                  // The server refuses a number already on the books; that
-                  // arrives here rather than only in a snackbar.
-                  errorText: _serverErrors['mobile']?.first,
-                ),
-                validator: (value) => (value ?? '').trim().isEmpty
-                    ? 'Enter a mobile number'
-                    : null,
-              ),
+              MobileNumbersField(key: _mobilesKey, controller: _mobiles),
               // Only the kinds flagged for it carry one — a doctor does, a
               // medical store does not.
               if (keepsSpecialization) ...[
@@ -363,8 +381,7 @@ class _ClientFormScreenState extends ConsumerState<ClientFormScreen> {
                 _isEdit
                     ? 'You stay the MR on this client. Only an admin '
                           'can move it to another MR.'
-                    : 'You will be the MR on this client, and it will '
-                          'be filed in your region.',
+                    : 'You will be the MR on this client.',
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                   color: AppTheme.textSecondary,
@@ -398,12 +415,16 @@ class _TelecallerOption extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(person.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-        Text(
-          person.subtitle,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(color: AppTheme.textSecondary, fontSize: 11.5),
-        ),
+        if (person.subtitle.isNotEmpty)
+          Text(
+            person.subtitle,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: AppTheme.textSecondary,
+              fontSize: 11.5,
+            ),
+          ),
       ],
     );
   }

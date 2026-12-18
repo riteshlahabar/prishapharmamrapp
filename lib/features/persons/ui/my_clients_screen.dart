@@ -3,9 +3,11 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/app_theme.dart';
+import '../../../core/dialer.dart';
 import '../../../core/state/providers.dart';
 import '../../../core/widgets/app_feedback.dart';
 import '../../../core/widgets/brand.dart';
+import '../../../core/widgets/number_picker_sheet.dart';
 import '../../../core/widgets/paged_list_view.dart';
 import '../domain/person.dart';
 import '../state/persons_controller.dart';
@@ -18,10 +20,10 @@ import 'client_glyph.dart';
 /// The scope is the server's (`?mine=1`), so there is nothing to filter here
 /// but the search box.
 ///
-/// Every row carries the two things a rep does with a client between visits:
-/// correct what is on file, and go there. Both are on the row rather than
+/// Every row carries what a rep does with a client between visits: ring them,
+/// correct what is on file, and go there. All are on the row rather than
 /// behind a detail screen, because there is no `GET /persons/{id}` to build
-/// one from — the row the list already has is everything either action needs.
+/// one from — the row the list already has is everything the actions need.
 class MyClientsScreen extends ConsumerWidget {
   const MyClientsScreen({super.key});
 
@@ -179,6 +181,24 @@ class _ClientTile extends ConsumerWidget {
     }
   }
 
+  /// Opens the phone's dialler, after asking which number when there is more
+  /// than one.
+  Future<void> _dial(BuildContext context, WidgetRef ref) async {
+    final number = await chooseNumber(
+      context,
+      name: client.name,
+      numbers: client.numbers,
+    );
+
+    if (number == null) return;
+
+    final opened = await ref.read(dialerProvider).call(number);
+
+    if (!opened && context.mounted) {
+      showNotice(context, 'No dialler on this device.', isError: true);
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return Card(
@@ -213,7 +233,7 @@ class _ClientTile extends ConsumerWidget {
               ],
             ),
             const SizedBox(height: 10),
-            // The facts take the width they need and the two actions sit
+            // The facts take the width they need and the actions sit
             // beside them, so a card is no taller for having buttons on it.
             Row(
               crossAxisAlignment: CrossAxisAlignment.end,
@@ -225,8 +245,8 @@ class _ClientTile extends ConsumerWidget {
                     spacing: 12,
                     runSpacing: 4,
                     children: [
-                      if ((client.mobile ?? '').isNotEmpty)
-                        _Fact(icon: Icons.phone_outlined, text: client.mobile!),
+                      for (final number in client.numbers)
+                        _Fact(icon: Icons.phone_outlined, text: number),
                       if ((client.regionName ?? '').isNotEmpty)
                         _Fact(
                           icon: Icons.map_outlined,
@@ -240,6 +260,14 @@ class _ClientTile extends ConsumerWidget {
                         ),
                     ],
                   ),
+                ),
+                _TileAction(
+                  icon: Icons.call,
+                  tooltip: client.numbers.isEmpty ? 'No number' : 'Call',
+                  colour: _hue,
+                  onPressed: client.numbers.isEmpty
+                      ? null
+                      : () => _dial(context, ref),
                 ),
                 _TileAction(
                   icon: Icons.edit_outlined,
@@ -275,11 +303,11 @@ class _ClientTile extends ConsumerWidget {
   }
 }
 
-/// One of the two buttons on a client card.
+/// One of the buttons on a client card.
 ///
 /// Tinted to the card's own hue, so the actions read as part of the row
 /// rather than as chrome dropped on top of it, and sized down from the
-/// Material default: two of these plus the facts have to fit a narrow
+/// Material default: three of these plus the facts have to fit a narrow
 /// handset without a second line.
 class _TileAction extends StatelessWidget {
   const _TileAction({
@@ -328,9 +356,13 @@ class _Fact extends StatelessWidget {
       children: [
         Icon(icon, size: 14, color: AppTheme.textSecondary),
         const SizedBox(width: 4),
-        Text(
-          text,
-          style: const TextStyle(color: AppTheme.textSecondary, fontSize: 12),
+        // Flexible, because three buttons leave a long name little room.
+        Flexible(
+          child: Text(
+            text,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: AppTheme.textSecondary, fontSize: 12),
+          ),
         ),
       ],
     );

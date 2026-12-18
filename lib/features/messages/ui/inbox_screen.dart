@@ -5,6 +5,7 @@ import '../../../core/app_theme.dart';
 import '../../../core/app_time.dart';
 import '../../../core/widgets/app_feedback.dart';
 import '../../../core/widgets/brand.dart';
+import '../../../core/widgets/paged_list_view.dart';
 import '../domain/message.dart';
 import '../state/messages_controller.dart';
 
@@ -64,13 +65,14 @@ class InboxScreen extends ConsumerWidget {
               );
             }
 
-            return ListView.separated(
+            return PagedListView<Message>(
+              list: page,
+              onLoadMore: ref.read(inboxControllerProvider.notifier).loadMore,
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
-              itemCount: page.items.length,
               separatorBuilder: (_, _) => const SizedBox(height: 10),
-              itemBuilder: (context, index) => _MessageTile(
-                message: page.items[index],
-                onOpen: () => _open(context, ref, page.items[index]),
+              itemBuilder: (context, message) => _MessageTile(
+                message: message,
+                onOpen: () => _open(context, ref, message),
               ),
             );
           },
