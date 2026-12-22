@@ -1,91 +1,36 @@
-# Prisha Pharma — MR app
+# Prisha Pharma — Medical Representative App
 
-The medical representative's app: presence and visits, both geo-stamped, plus
-an inbox of notes from the telecaller team.
+Flutter field-sales app for Medical Representatives: geo-stamped check-in/out, client visits with photo capture, and offline-tolerant client lists.
 
-Flutter · Riverpod · go_router · Dio. Backend contract lives in the CRM repo
-under `docs/api/` — **`v1-common.md` first**, then `v1-mr.md`.
+**Stack:** Flutter · Dart · Riverpod 3 · go_router · Dio · Drift (SQLite) · Geolocator · image_picker
 
-## Run it
+## Overview
 
-```bash
-flutter pub get
-flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000/api/v1
-```
+The field app for Medical Representatives working the Prisha Pharma client base. Reps mark presence at the start and end of the day, visit doctors, hospitals and medical stores, and record what was discussed and ordered. Presence and visits are both stamped with GPS coordinates; visits also carry a photo.
 
-`10.0.2.2` is the host machine from the Android emulator; the default is that
-same value, so a local CRM on `php artisan serve` works with no flag. For a
-real device, pass your machine's LAN address or the deployed host.
+## Features
 
-```bash
-flutter analyze                                   # must be clean
-flutter test                                      # 51 checks
-flutter test test/screenshot_test.dart --update-goldens   # re-render the PNGs
-```
+- Check-in and check-out presence marking, each geo-stamped
+- Visit entry against any assigned client, with GPS coordinates and a captured photo
+- Per-visit product lines drawn from the shared catalogue
+- Add and edit clients directly from the field
+- Client list available offline and reconciled through a server sync-state endpoint
 
-## Layout
+## Technical highlights
 
-```
-lib/
-  core/        api client, envelope, failures, token store, location, theme
-  features/    auth · attendance · visits · persons · messages · profile · shell
-```
+- Riverpod 3 for state, go_router for navigation and Dio for the API layer
+- Drift (SQLite) local database so the client list and queued work survive a dropped connection
+- Geolocator for coordinate capture on both presence and visit records
+- Authenticates against the Laravel backend with Sanctum bearer tokens
 
-Each feature is `domain/` (models), `data/` (repository), `state/` (Riverpod),
-`ui/` (screens). A screen never sees Dio, an HTTP status, or an exception type.
+## Related repositories
 
-## What matters here
+- [`prishapharmacrm`](https://github.com/riteshlahabar/prishapharmacrm) — Laravel 13 backend, admin panel and REST API
+- [`prishapharmatellecallerapp`](https://github.com/riteshlahabar/prishapharmatellecallerapp) — Companion Flutter app for Telecallers
 
-- **One envelope.** Every response is `{success, message, data, meta}`, and
-  every failure carries a stable `errors.reason`. `ApiClient` decodes it once
-  and throws `ApiFailure`; screens switch on `reason`, never on prose.
-- **The server owns the rules.** `can_check_in` / `can_check_out` come from
-  the API, so the buttons cannot be talked into a double punch by a device
-  with a wrong clock. Times are never sent — the server stamps them.
-- **A token dies with its account.** `account_inactive` and `role_changed`
-  clear the token and drop to login; a plain `forbidden` does not.
-- **A visit can carry a photo.** One picture of the shop, clinic or
-  hospital, camera first and gallery as a fallback, shrunk on the device to
-  1600px / q70. It goes up in the *same* multipart POST as the visit, so a
-  visit and its photo arrive together or not at all. The app never gets the
-  picture back — only `has_photo` — because the file is panel evidence
-  behind the visit's territory scope. Contract: `docs/visit-photos.md` in
-  the CRM repo. iOS needs the two `NS*UsageDescription` strings already in
-  `Info.plist`; Android needs no camera permission, since image_picker
-  hands the shutter to the phone's own camera app.
-- **Geo travels with its timestamp.** `location_fetched_at` says when the
-  device read the GPS, which the server keeps beside its own receive time, so
-  a visit filed late is visibly late.
+---
 
-## Design
+Built with **Claude Code (Claude Max)** as the primary development workflow — agent-driven feature delivery, specification and documentation-first development, AI code review and automated test generation.
 
-`design/medilab_prokit/` is the Medilab ProKit reference, kept for its look
-only: spacing, card shapes. It is built on nb_utils and MobX and is excluded
-from analysis — we harvest the design, not the state layer.
-
-Colours are Prisha's: the logo's teal `#00797C` and green `#6EAE40`, in
-`lib/core/app_theme.dart`, used pale on large surfaces and full strength on
-icons, figures and accents. `lib/core/widgets/brand.dart` holds the four
-pieces every screen is built from — `BrandAppBar`, `BrandHeader`,
-`StatCard`, `IconPad`/`StatusChip`.
-
-The splash is `lib/features/splash/`, held by `splashDoneProvider` until the
-profile re-check has had a moment; the router keeps every route behind that
-flag so a cold start never flashes login at a signed-in rep. The Android
-window before the first Flutter frame is `res/drawable*/launch_background`
-with the same logo on the same pale ground. Launcher icons are the mark on
-white in `res/mipmap-*` and `ios/.../AppIcon.appiconset`; all of it is
-generated from `assets/images/`, so regenerate by hand if the artwork moves.
-
-`test/golden/*.png` are rendered screens for human review. They substitute
-Roboto for Poppins, because google_fonts cannot fetch a typeface offline in a
-test; colour, spacing and layout are the app's own.
-
-Package id: `com.prishapharma.mr`.
-
-## Before release
-
-- The bearer token sits in `SharedPreferences`; move it to the
-  Keychain/Keystore (`flutter_secure_storage`).
-- Fonts are fetched at runtime by google_fonts. Bundle Poppins so a rep on a
-  poor connection does not get a fallback face on first launch.
+**Ritesh Lahabar** — Flutter & Laravel developer, Amravati, India  
+[GitHub](https://github.com/riteshlahabar) · [LinkedIn](https://www.linkedin.com/in/ritesh-lahabar-0a674b170)
